@@ -1,255 +1,221 @@
 package com.example.systemcleaner
 
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-private val Ink = Color(0xFF0B1220)
-private val Panel = Color(0xFF141F30)
-private val Panel2 = Color(0xFF1A2940)
-private val Mint = Color(0xFF5DE0B5)
-private val Muted = Color(0xFF9BAABD)
-private val White = Color(0xFFF4F7FB)
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.example.systemcleaner.ui.components.TrailingIconButton
+import com.example.systemcleaner.ui.screens.AppsScreen
+import com.example.systemcleaner.ui.screens.BatteryScreen
+import com.example.systemcleaner.ui.screens.DeviceScreen
+import com.example.systemcleaner.ui.screens.HomeScreen
+import com.example.systemcleaner.ui.screens.NetworkScreen
+import com.example.systemcleaner.ui.screens.RamScreen
+import com.example.systemcleaner.ui.screens.StorageScreen
+import com.example.systemcleaner.ui.screens.ToolsScreen
+import com.example.systemcleaner.ui.screens.WhatsAppScreen
+import com.example.systemcleaner.ui.theme.Accent
+import com.example.systemcleaner.ui.theme.Bg
+import com.example.systemcleaner.ui.theme.Card
+import com.example.systemcleaner.ui.theme.Stroke
+import com.example.systemcleaner.ui.theme.SystemCleanerTheme
+import com.example.systemcleaner.ui.theme.TextSecondary
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
-        setContent { SystemCleanerApp() }
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
+        )
+        setContent {
+            SystemCleanerTheme {
+                SystemCleanerApp()
+            }
+        }
     }
 }
 
-private enum class Screen(val title: String, val icon: ImageVector) {
-    HOME("Beranda", Icons.Default.Dashboard),
-    STORAGE("Penyimpanan", Icons.Default.Storage),
-    WHATSAPP("WhatsApp Cleaner", Icons.Default.Chat),
-    RAM("RAM Booster", Icons.Default.Memory),
-    NETWORK("Tes Jaringan", Icons.Default.Wifi),
-    DEVICE("Monitor Perangkat", Icons.Default.PhoneAndroid),
-    APPS("Pengelola Aplikasi", Icons.Default.Apps)
+private enum class Screen {
+    HOME, STORAGE, WHATSAPP, RAM, NETWORK, DEVICE, APPS, BATTERY, TOOLS
+}
+
+private enum class Tab(val label: String, val icon: ImageVector, val root: Screen) {
+    HOME("Beranda", Icons.Rounded.Home, Screen.HOME),
+    CLEAN("Bersihkan", Icons.Rounded.CleaningServices, Screen.STORAGE),
+    TOOLS("Perkakas", Icons.Rounded.GridView, Screen.TOOLS),
+    DEVICE("Perangkat", Icons.Rounded.PhoneAndroid, Screen.DEVICE),
+}
+
+private fun tabFor(screen: Screen): Tab = when (screen) {
+    Screen.HOME -> Tab.HOME
+    Screen.STORAGE, Screen.WHATSAPP -> Tab.CLEAN
+    Screen.TOOLS, Screen.RAM, Screen.NETWORK, Screen.APPS -> Tab.TOOLS
+    Screen.DEVICE, Screen.BATTERY -> Tab.DEVICE
 }
 
 @Composable
 fun SystemCleanerApp() {
-    var selected by remember { mutableStateOf(Screen.HOME) }
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = Mint,
-            background = Ink,
-            surface = Panel,
-            onPrimary = Ink,
-            onBackground = White,
-            onSurface = White
-        )
+    var currentName by rememberSaveable { mutableStateOf(Screen.HOME.name) }
+    val current = Screen.valueOf(currentName)
+    val backStack = remember { mutableStateListOf<Screen>() }
+
+    fun navigate(target: Screen) {
+        if (target == current) return
+        backStack.add(current)
+        currentName = target.name
+    }
+
+    fun goBack() {
+        if (backStack.isNotEmpty()) {
+            currentName = backStack.removeAt(backStack.lastIndex).name
+        } else {
+            currentName = Screen.HOME.name
+        }
+    }
+
+    fun selectTab(tab: Tab) {
+        backStack.clear()
+        currentName = tab.root.name
+    }
+
+    BackHandler(enabled = current !in setOf(Screen.HOME, Screen.STORAGE, Screen.TOOLS, Screen.DEVICE)) {
+        goBack()
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF0C161A), Bg, Bg))),
     ) {
-        Scaffold(
-            containerColor = Ink,
-            bottomBar = {
-                NavigationBar(containerColor = Panel) {
-                    val items = listOf(Screen.HOME, Screen.STORAGE, Screen.WHATSAPP, Screen.RAM)
-                    items.forEach { screen ->
-                        NavigationBarItem(
-                            selected = selected == screen,
-                            onClick = { selected = screen },
-                            icon = { Icon(screen.icon, contentDescription = screen.title) },
-                            label = { Text(screen.title, fontSize = 10.sp) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Mint,
-                                selectedTextColor = Mint,
-                                indicatorColor = Panel2,
-                                unselectedIconColor = Muted,
-                                unselectedTextColor = Muted
-                            )
+        Box(Modifier.fillMaxSize().statusBarsPadding()) {
+            when (current) {
+                Screen.HOME -> HomeScreen(
+                    onOpenStorage = { navigate(Screen.STORAGE) },
+                    onOpenWhatsApp = { navigate(Screen.WHATSAPP) },
+                    onOpenRam = { navigate(Screen.RAM) },
+                    onOpenNetwork = { navigate(Screen.NETWORK) },
+                    onOpenDevice = { navigate(Screen.DEVICE) },
+                    onOpenBattery = { navigate(Screen.BATTERY) },
+                    onOpenApps = { navigate(Screen.APPS) },
+                )
+                Screen.STORAGE -> StorageScreen(onOpenWhatsApp = { navigate(Screen.WHATSAPP) })
+                Screen.WHATSAPP -> WhatsAppScreen(onBack = { goBack() })
+                Screen.RAM -> RamScreen(onBack = { goBack() })
+                Screen.NETWORK -> NetworkScreen(onBack = { goBack() })
+                Screen.DEVICE -> DeviceScreen(
+                    onOpenBattery = { navigate(Screen.BATTERY) },
+                    onOpenApps = { navigate(Screen.APPS) },
+                )
+                Screen.APPS -> AppsScreen(onBack = { goBack() })
+                Screen.BATTERY -> BatteryScreen(onBack = { goBack() })
+                Screen.TOOLS -> ToolsScreen(
+                    onOpenWhatsApp = { navigate(Screen.WHATSAPP) },
+                    onOpenRam = { navigate(Screen.RAM) },
+                    onOpenNetwork = { navigate(Screen.NETWORK) },
+                    onOpenDevice = { navigate(Screen.DEVICE) },
+                    onOpenBattery = { navigate(Screen.BATTERY) },
+                    onOpenApps = { navigate(Screen.APPS) },
+                )
+            }
+        }
+
+        AppBottomBar(
+            selected = tabFor(current),
+            onSelect = ::selectTab,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
+    }
+}
+
+@Composable
+private fun AppBottomBar(
+    selected: Tab,
+    onSelect: (Tab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = Card,
+            border = BorderStroke(1.dp, Stroke),
+            shadowElevation = 14.dp,
+        ) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 7.dp)) {
+                Tab.entries.forEach { tab ->
+                    val active = tab == selected
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (active) Accent.copy(alpha = 0.13f) else Color.Transparent)
+                            .clickable { onSelect(tab) }
+                            .padding(vertical = 7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Icon(
+                            tab.icon,
+                            contentDescription = tab.label,
+                            tint = if (active) Accent else TextSecondary,
+                            modifier = Modifier.width(21.dp).height(21.dp),
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            tab.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (active) Accent else TextSecondary,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                            fontSize = 10.sp,
                         )
                     }
                 }
             }
-        ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding)) {
-                TopBar()
-                when (selected) {
-                    Screen.HOME -> HomeScreen(onOpen = { selected = it })
-                    Screen.STORAGE -> FeatureScreen(
-                        "Pembersih Penyimpanan", "Temukan file besar dan media yang ingin ditinjau.",
-                        listOf("Foto dan video", "File unduhan", "File berukuran besar", "File sementara yang dapat diakses"),
-                        "Pindai penyimpanan"
-                    )
-                    Screen.WHATSAPP -> FeatureScreen(
-                        "WhatsApp Cleaner", "Tinjau media WhatsApp yang tersedia. Pilih sendiri sebelum menghapus.",
-                        listOf("Foto", "Video", "Voice note", "Dokumen", "Stiker dan GIF"),
-                        "Pindai media WhatsApp"
-                    )
-                    Screen.RAM -> FeatureScreen(
-                        "RAM Booster", "Pantau penggunaan memori. Android mengelola RAM secara otomatis.",
-                        listOf("Penggunaan RAM", "Memori tersedia", "Aplikasi yang berjalan", "Tips menghemat memori"),
-                        "Perbarui informasi RAM"
-                    )
-                    Screen.NETWORK -> FeatureScreen(
-                        "Tes Jaringan", "Ukur kualitas koneksi. Tes kecepatan dapat memakai kuota internet.",
-                        listOf("Download", "Upload", "Ping", "Jitter", "Riwayat pengujian"),
-                        "Mulai tes jaringan"
-                    )
-                    Screen.DEVICE -> FeatureScreen(
-                        "Monitor Perangkat", "Ringkasan kondisi perangkat berdasarkan data yang diizinkan Android.",
-                        listOf("Informasi perangkat", "Baterai", "Suhu (jika tersedia)", "Waktu aktif"),
-                        "Perbarui monitor"
-                    )
-                    Screen.APPS -> FeatureScreen(
-                        "Pengelola Aplikasi", "Lihat aplikasi terpasang dan buka halaman info sistem Android.",
-                        listOf("Daftar aplikasi", "Ukuran aplikasi", "Info aplikasi", "Uninstall melalui konfirmasi Android"),
-                        "Muat daftar aplikasi"
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TopBar() {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(Modifier.size(38.dp).background(Mint, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.CleaningServices, null, tint = Ink)
-        }
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text("SYSTEM CLEANER", color = White, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-            Text("Ringan • Rapi • Terkontrol", color = Muted, fontSize = 11.sp)
-        }
-        Icon(Icons.Default.Settings, contentDescription = "Pengaturan", tint = Muted)
-    }
-}
-
-@Composable
-private fun HomeScreen(onOpen: (Screen) -> Unit) {
-    LazyColumn(
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item {
-            Column {
-                Text("Perangkat kamu", color = Muted, fontSize = 13.sp)
-                Text("Semua terlihat lebih teratur.", color = White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-        item {
-            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
-                Column(Modifier.fillMaxWidth().padding(18.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Ringkasan penyimpanan", color = Muted, fontSize = 12.sp)
-                            Text("Siap diperiksa", color = White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Box(Modifier.size(54.dp).background(Panel2, CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.DonutLarge, null, tint = Mint, modifier = Modifier.size(28.dp))
-                        }
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    LinearProgressIndicator(
-                        progress = { 0.42f },
-                        modifier = Modifier.fillMaxWidth().height(7.dp),
-                        color = Mint,
-                        trackColor = Panel2
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text("Contoh tampilan — data aktual akan ditampilkan setelah izin dan pemindaian.", color = Muted, fontSize = 11.sp)
-                }
-            }
-        }
-        item {
-            Text("Alat utama", color = White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                FeatureRow("Pembersih Penyimpanan", "Tinjau file dan media", Icons.Default.Storage) { onOpen(Screen.STORAGE) }
-                FeatureRow("WhatsApp Cleaner", "Foto, video, audio, dokumen", Icons.Default.Chat) { onOpen(Screen.WHATSAPP) }
-                FeatureRow("RAM Booster", "Pantau penggunaan memori", Icons.Default.Memory) { onOpen(Screen.RAM) }
-                FeatureRow("Tes Jaringan", "Download, upload, ping", Icons.Default.Wifi) { onOpen(Screen.NETWORK) }
-                FeatureRow("Monitor Perangkat", "Baterai dan informasi sistem", Icons.Default.PhoneAndroid) { onOpen(Screen.DEVICE) }
-                FeatureRow("Pengelola Aplikasi", "Daftar dan info aplikasi", Icons.Default.Apps) { onOpen(Screen.APPS) }
-            }
-        }
-        item {
-            Text("Privasi utama", color = Mint, fontWeight = FontWeight.SemiBold)
-            Text("Tidak ada file yang dihapus otomatis. Setiap tindakan penghapusan harus ditinjau dan dikonfirmasi pengguna.", color = Muted, fontSize = 12.sp)
-        }
-    }
-}
-
-@Composable
-private fun FeatureRow(title: String, subtitle: String, icon: ImageVector, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick).padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(Modifier.size(42.dp).background(Panel2, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = Mint)
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, color = White, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = Muted, fontSize = 11.sp)
-        }
-        Icon(Icons.Default.ChevronRight, null, tint = Muted)
-    }
-}
-
-@Composable
-private fun FeatureScreen(title: String, description: String, rows: List<String>, action: String) {
-    var message by remember(title) { mutableStateOf("Belum ada pemindaian. Tekan tombol untuk memulai alur fitur.") }
-    LazyColumn(
-        contentPadding = PaddingValues(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Text(title, color = White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-            Text(description, color = Muted, fontSize = 13.sp)
-        }
-        item {
-            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text("Modul fitur", color = Mint, fontWeight = FontWeight.SemiBold)
-                    rows.forEach { row ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.CheckCircleOutline, null, tint = Mint, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(10.dp))
-                            Text(row, color = White, fontSize = 14.sp)
-                        }
-                        HorizontalDivider(color = Panel2)
-                    }
-                }
-            }
-        }
-        item {
-            Button(
-                onClick = { message = "Kerangka UI siap. Integrasi API dan izin Android untuk modul ini perlu dilengkapi." },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink),
-                shape = RoundedCornerShape(14.dp)
-            ) { Text(action, fontWeight = FontWeight.Bold) }
-        }
-        item {
-            Text(message, color = Muted, fontSize = 12.sp)
         }
     }
 }

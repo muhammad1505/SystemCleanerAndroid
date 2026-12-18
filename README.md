@@ -1,40 +1,74 @@
-# System Cleaner — Android Studio Project
+# System Cleaner — Android
 
-Starter project aplikasi Android **System Cleaner** menggunakan Kotlin dan Jetpack Compose.
+Aplikasi Android **System Cleaner** dengan UI premium dark dan aksen mint.
+Dibangun dengan Kotlin, Jetpack Compose, Material 3, dan Plus Jakarta Sans.
 
-## Fitur UI yang sudah disiapkan
-- Dashboard
-- Pembersih penyimpanan
-- WhatsApp Cleaner
-- RAM Booster / monitor memori
-- Tes jaringan
-- Monitor perangkat
-- Pengelola aplikasi
+## Fitur
 
-## Cara membuka
-1. Ekstrak ZIP.
-2. Buka Android Studio.
-3. Pilih **Open** lalu pilih folder `SystemCleanerAndroid`.
-4. Tunggu Gradle Sync selesai.
-5. Jalankan pada emulator atau perangkat Android.
+- **Kesehatan Perangkat** — skor kondisi dihitung dari penyimpanan, memori,
+  baterai, dan koneksi; ringkasan cepat dan rekomendasi.
+- **Penyimpanan** — ruang tersedia/terpakai real-time, kategori media dari
+  MediaStore setelah izin diberikan, dan akses ke pengaturan penyimpanan sistem.
+- **Pembersih WhatsApp** — tinjau foto, video, audio, dokumen, dan stiker
+  WhatsApp; pilih media lalu hapus melalui dialog konfirmasi sistem Android
+  (Android 11+). Database/chat WhatsApp tidak pernah diakses.
+- **Pengoptimal Memori** — RAM tersedia/terpakai dan tips; tidak membunuh
+  aplikasi lain secara paksa.
+- **Tes Jaringan** — status koneksi, tes kecepatan unduh/unggah, ping, dan
+  jitter dengan konfirmasi pemakaian kuota (sekitar 6 MB per tes).
+- **Monitor Perangkat** — memori, baterai, suhu, uptime, grafik suhu langsung,
+  dan detail perangkat.
+- **Perawatan Baterai** — tingkat pengisian, kesehatan, suhu, tegangan, dan
+  akses pengaturan hemat daya.
+- **Pengelola Aplikasi** — daftar aplikasi terpasang dengan pencarian; ketuk
+  untuk membuka halaman info aplikasi di sistem.
+- **Perkakas & Privasi** — akses cepat ke semua alat dan informasi privasi.
+
+## Desain
+
+- Referensi: Figma **System Cleaner — Android UI**
+  (https://www.figma.com/design/fZb9yOEOovTIak1bvQ7dtJ/System-Cleaner-%E2%80%94-Android-UI).
+- Palet: latar `#090D12`, kartu `#111B20`, mint `#61EBBC`, biru `#58A6FF`,
+  amber `#F2B45C`.
+- Launcher icon adaptive + fallback PNG legacy, splash screen memakai
+  `androidx.core:core-splashscreen`.
+- Edge-to-edge gelap dengan bottom navigation empat tab: Beranda, Bersihkan,
+  Perkakas, Perangkat.
 
 ## Konfigurasi
+
 - Package: `com.example.systemcleaner`
 - Minimum Android: API 23 (Android 6.0)
 - Compile/Target SDK: 35
+- JDK: 17
 - Bahasa: Kotlin
-- UI: Jetpack Compose
+- UI: Jetpack Compose + Material 3
 
-## Status implementasi
-Ini adalah **starter project UI**, bukan APK final. Tombol fitur saat ini menampilkan status kerangka. Integrasi pemindaian MediaStore/SAF, pengelolaan izin runtime, tes jaringan sungguhan, statistik perangkat, serta daftar aplikasi masih perlu diimplementasikan dan diuji pada perangkat.
+## Build dan rilis
+
+Build dan pengujian divalidasi melalui GitHub Actions
+(`.github/workflows/build.yml`), bukan build lokal.
+
+- Push/PR non-tag: job test menjalankan `testDebugUnitTest assembleDebug`.
+- Tag `v<versi>`: job release membangun APK bertanda tangan, memverifikasi
+  signature dengan `apksigner`, lalu mempublikasikan
+  `system-cleaner-${TAG}.apk` dan `SHA256SUMS` (pre-release bila tag memuat
+  suffix beta).
+- Secret yang dibutuhkan: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`,
+  `KEY_ALIAS`, `KEY_PASSWORD`.
+- Backup keystore berada di luar repo (`/sdcard/code/system-cleaner-signing/`).
+  Jangan commit atau bagikan isinya.
 
 ## Catatan keamanan dan batasan Android
-- RAM dikelola Android; aplikasi biasa tidak dapat menjamin “menambah RAM” dengan membunuh proses lain.
-- WhatsApp Cleaner hanya boleh menghapus media yang dapat diakses melalui MediaStore/SAF setelah pengguna meninjau dan mengonfirmasi.
-- Jangan mengakses atau mengubah database privat/chat WhatsApp.
-- Penghapusan aplikasi harus melalui dialog/halaman sistem Android.
-- Tes jaringan dapat memakai kuota; tampilkan persetujuan dan estimasi penggunaan data.
-- Akses suhu baterai dan sensor perangkat bergantung pada API dan model perangkat.
+
+- System Cleaner tidak menghapus file otomatis. Setiap penghapusan memerlukan
+  aksi pengguna dan konfirmasi sistem Android.
+- Akses media (`READ_MEDIA_*`/`READ_EXTERNAL_STORAGE`) diminta saat fitur
+  pembersih media dibuka, bukan saat startup.
+- Tes jaringan memakai kuota internet dan selalu meminta persetujuan pengguna.
+- Database privat/chat WhatsApp tidak pernah diakses.
+- Penghapusan massal media dengan dialog sistem membutuhkan Android 11+.
+- Data baterai dan suhu bergantung pada API dan model perangkat.
 
 ## Rilis 1.0.0-beta.1
 
