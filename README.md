@@ -7,10 +7,18 @@ Dibangun dengan Kotlin, Jetpack Compose, Material 3, dan Plus Jakarta Sans.
 
 - **Kesehatan Perangkat** — skor kondisi dihitung dari penyimpanan, memori,
   baterai, dan koneksi; tombol **Optimalkan Sekarang** menjalankan pemeliharaan
-  nyata (bersihkan cache sementara, minta sistem menghentikan proses latar,
-  ukur ulang) dengan progres dan hasil terukur.
+  nyata (bersihkan cache sementara System Cleaner, hapus folder kosong di folder
+  yang sudah diizinkan, minta sistem menghentikan proses latar, ukur ulang)
+  dengan progres dan hasil terukur.
 - **Penyimpanan** — ruang tersedia/terpakai real-time, kategori media dari
-  MediaStore setelah izin diberikan, dan akses ke pengaturan penyimpanan sistem.
+  MediaStore setelah izin diberikan, akses ke pengaturan penyimpanan sistem,
+  serta bagian **Cache Aplikasi** opsional dengan Akses Penggunaan untuk membaca
+  ukuran cache aplikasi lain dan membuka Setelan aplikasi (pembersihan cache
+  aplikasi lain tetap lewat setelan sistem).
+- **Pembersih Folder Kosong** — pilih folder lewat pemilih dokumen Android
+  (SAF); System Cleaner memindai subfolder yang benar-benar kosong, menampilkan
+  jumlah dan contohnya, lalu menghapusnya setelah konfirmasi. Folder yang
+  diizinkan juga ikut dibersihkan saat optimasi dan pemeliharaan otomatis.
 - **Pembersih WhatsApp** — menampilkan pratinjau/cover foto, video, audio,
   dokumen, dan stiker WhatsApp lengkap dengan nama file, ukuran, dan tanggal;
   pilih media lalu hapus melalui dialog konfirmasi sistem Android (Android 11+).
@@ -29,13 +37,16 @@ Dibangun dengan Kotlin, Jetpack Compose, Material 3, dan Plus Jakarta Sans.
 - **Perawatan Baterai** — tingkat pengisian, kesehatan, suhu, tegangan, dan
   akses pengaturan hemat daya.
 - **Pengelola Aplikasi** — daftar aplikasi terpasang lengkap dengan ikon asli
-  dan pencarian; ketuk aplikasi untuk langsung membukanya, atau tekan ikon
-  hapus untuk membuka konfirmasi uninstal sistem Android (khusus aplikasi
-  pengguna; aplikasi sistem tidak dapat diuninstal).
+  dan pencarian; ketuk baris untuk membuka aplikasi, tekan ikon hapus untuk
+  uninstal satu aplikasi, atau tekan **Pilih** untuk menandai beberapa aplikasi
+  pengguna lalu menghapusnya berurutan. Setiap uninstal tetap memakai dialog
+  konfirmasi sistem Android dan hasilnya diverifikasi ulang; aplikasi sistem
+  tidak dapat diuninstal.
 - **Pengaturan Otomatis** — jadwal berkala (WorkManager, sekitar tiap 15 menit
   saat perangkat aktif dan baterai tidak lemah) untuk membersihkan cache
-  sementara dan meminta sistem mengoptimalkan proses latar, plus tombol
-  pemeliharaan manual dan riwayat hasil terakhir.
+  sementara System Cleaner, menghapus folder kosong di folder yang diizinkan,
+  dan meminta sistem mengoptimalkan proses latar, plus tombol pemeliharaan
+  manual dan riwayat hasil terakhir.
 - **Perkakas & Privasi** — akses cepat ke semua alat dan informasi privasi.
 
 ## Desain
@@ -87,8 +98,18 @@ Build dan pengujian divalidasi melalui GitHub Actions
 - Database privat/chat WhatsApp tidak pernah diakses.
 - Penghapusan massal media dengan dialog sistem membutuhkan Android 11+.
 - Data baterai dan suhu bergantung pada API dan model perangkat.
-- Pembersih otomatis hanya menghapus cache sementara milik System Cleaner;
+- Pembersih otomatis hanya menghapus cache sementara milik System Cleaner dan
+  subfolder kosong di folder yang diizinkan lewat pemilih dokumen Android;
   media dan chat pengguna tidak pernah dihapus tanpa aksi dan konfirmasi.
+- Android membatasi aplikasi biasa agar tidak menghapus cache aplikasi lain
+  secara langsung. System Cleaner hanya menghapus cache miliknya sendiri; untuk
+  aplikasi lain, izin opsional **Akses Penggunaan** dipakai guna membaca ukuran
+  cache (API 26+) dan menampilkan pintasan ke Setelan aplikasi agar pengguna
+  membersihkannya sendiri. Tanpa izin tersebut, ukuran cache aplikasi lain tidak
+  ditampilkan.
+- Pembersih folder kosong hanya bekerja di dalam folder yang dipilih pengguna
+  lewat SAF (tidak pernah menghapus folder akar yang dipilih) dan hanya
+  menghapus subfolder yang kosong atau berisi subfolder kosong saja.
 - Penghentian proses latar memakai izin normal `KILL_BACKGROUND_PROCESSES`;
   Android dapat menolak atau menunda permintaan tersebut dan hasilnya diukur
   ulang secara nyata.

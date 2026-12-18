@@ -95,7 +95,7 @@ fun ToolsScreen(
                     ListRow(
                         icon = Icons.Rounded.Apps,
                         title = "Pengelola Aplikasi",
-                        subtitle = "Lihat dan buka info aplikasi terpasang",
+                        subtitle = "Buka, pilih, dan hapus aplikasi terpasang",
                         tint = Accent,
                         onClick = onOpenApps,
                     )

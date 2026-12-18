@@ -26,12 +26,19 @@ data class MaintenanceRecord(
     val ramBefore: Long,
     val ramAfter: Long,
     val trimmedCount: Int,
+    val emptyFoldersRemoved: Int = 0,
 )
 
 data class TrimResult(
     val attempted: Int,
     val availableBefore: Long,
     val availableAfter: Long,
+)
+
+data class LocalCleanupResult(
+    val cacheBytes: Long,
+    val emptyFoldersRemoved: Int,
+    val emptyFoldersFailed: Int,
 )
 
 private const val PREFS_NAME = "auto_maintenance_prefs"
@@ -44,6 +51,7 @@ private const val KEY_LAST_RAM_RAN = "last_ram_ran"
 private const val KEY_LAST_RAM_BEFORE = "last_ram_before"
 private const val KEY_LAST_RAM_AFTER = "last_ram_after"
 private const val KEY_LAST_TRIMMED = "last_trimmed_count"
+private const val KEY_LAST_EMPTY_FOLDERS = "last_empty_folders_removed"
 private const val WORK_NAME = "auto_maintenance_periodic"
 
 private fun prefs(context: Context) =
@@ -77,6 +85,7 @@ fun loadLastMaintenance(context: Context): MaintenanceRecord? {
         ramBefore = p.getLong(KEY_LAST_RAM_BEFORE, 0L),
         ramAfter = p.getLong(KEY_LAST_RAM_AFTER, 0L),
         trimmedCount = p.getInt(KEY_LAST_TRIMMED, 0),
+        emptyFoldersRemoved = p.getInt(KEY_LAST_EMPTY_FOLDERS, 0),
     )
 }
 
@@ -88,6 +97,7 @@ fun recordMaintenance(
     ramAfter: Long,
     ramRan: Boolean,
     trimmedCount: Int,
+    emptyFoldersRemoved: Int = 0,
 ) {
     prefs(context).edit()
         .putLong(KEY_LAST_RUN, System.currentTimeMillis())
@@ -97,15 +107,29 @@ fun recordMaintenance(
         .putLong(KEY_LAST_RAM_BEFORE, ramBefore)
         .putLong(KEY_LAST_RAM_AFTER, ramAfter)
         .putInt(KEY_LAST_TRIMMED, trimmedCount)
+        .putInt(KEY_LAST_EMPTY_FOLDERS, emptyFoldersRemoved)
         .apply()
 }
 
 fun clearAppCache(context: Context): Long {
     val app = context.applicationContext
-    val dirs = listOfNotNull(app.cacheDir, app.externalCacheDir)
+    val dirs = mutableListOf<File>()
+    app.cacheDir?.let { dirs += it }
+    app.externalCacheDirs?.filterNotNull()?.forEach { dirs += it }
     var freed = 0L
-    dirs.forEach { dir -> freed += clearDirectory(dir) }
+    dirs.distinctBy { it.absolutePath }.forEach { dir -> freed += clearDirectory(dir) }
     return freed
+}
+
+fun runLocalStorageCleanup(context: Context): LocalCleanupResult {
+    val app = context.applicationContext
+    val cacheBytes = clearAppCache(app)
+    val folders = cleanupAllGrantedEmptyFolders(app)
+    return LocalCleanupResult(
+        cacheBytes = cacheBytes,
+        emptyFoldersRemoved = folders.removed,
+        emptyFoldersFailed = folders.failed,
+    )
 }
 
 private fun clearDirectory(dir: File): Long {
@@ -170,17 +194,18 @@ class AutoMaintenanceWorker(
             val settings = loadAutoSettings(app)
             if (!settings.autoClean && !settings.autoRam) return@withContext Result.success()
             val before = loadMemory(app).availBytes
-            val cleaned = if (settings.autoClean) clearAppCache(app) else 0L
+            val cleanup = if (settings.autoClean) runLocalStorageCleanup(app) else null
             val trim = if (settings.autoRam) trimBackgroundProcesses(app) else null
             val after = loadMemory(app).availBytes
             recordMaintenance(
                 context = app,
-                cleanedBytes = cleaned,
+                cleanedBytes = cleanup?.cacheBytes ?: 0L,
                 cleanRan = settings.autoClean,
                 ramBefore = before,
                 ramAfter = after,
                 ramRan = settings.autoRam,
                 trimmedCount = trim?.attempted ?: 0,
+                emptyFoldersRemoved = cleanup?.emptyFoldersRemoved ?: 0,
             )
             Result.success()
         } catch (_: Exception) {

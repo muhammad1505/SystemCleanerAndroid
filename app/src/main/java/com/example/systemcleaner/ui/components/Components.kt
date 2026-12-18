@@ -450,6 +450,7 @@ data class TaskResult(
     val title: String,
     val message: String,
     val lines: List<String> = emptyList(),
+    val actionLabel: String? = null,
 )
 
 @Composable
@@ -460,6 +461,7 @@ fun TaskProgressDialog(
     progress: Float,
     result: TaskResult?,
     onDismiss: () -> Unit,
+    onResultAction: (() -> Unit)? = null,
 ) {
     Dialog(onDismissRequest = { if (result != null) onDismiss() }) {
         Surface(
@@ -513,6 +515,13 @@ fun TaskProgressDialog(
                         }
                     }
                     Spacer(Modifier.height(18.dp))
+                    if (!result.actionLabel.isNullOrBlank() && onResultAction != null) {
+                        GhostButton(
+                            text = result.actionLabel,
+                            onClick = onResultAction,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
                     PrimaryButton(text = "Selesai", onClick = onDismiss, icon = null)
                 }
             }

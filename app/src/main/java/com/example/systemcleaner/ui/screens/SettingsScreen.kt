@@ -29,13 +29,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.example.systemcleaner.data.clearAppCache
 import com.example.systemcleaner.data.formatBytes
 import com.example.systemcleaner.data.formatSignedBytes
 import com.example.systemcleaner.data.loadAutoSettings
 import com.example.systemcleaner.data.loadLastMaintenance
 import com.example.systemcleaner.data.loadMemory
 import com.example.systemcleaner.data.recordMaintenance
+import com.example.systemcleaner.data.runLocalStorageCleanup
 import com.example.systemcleaner.data.saveAutoSettings
 import com.example.systemcleaner.data.trimBackgroundProcesses
 import com.example.systemcleaner.data.updateMaintenanceSchedule
@@ -96,7 +96,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                     Column {
                         ToggleRow(
                             title = "Pembersih otomatis",
-                            subtitle = "Membersihkan cache sementara System Cleaner secara berkala.",
+                            subtitle = "Membersihkan cache sementara System Cleaner dan folder kosong di folder yang diizinkan secara berkala.",
                             checked = settings.autoClean,
                             onCheckedChange = { checked ->
                                 val next = settings.copy(autoClean = checked)
@@ -120,7 +120,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(14.dp))
                 InfoBanner(
                     title = "Cakupan otomatisasi",
-                    text = "Pembersih otomatis hanya menghapus cache sementara aplikasi ini; media dan chat tidak pernah dihapus otomatis. Optimasi RAM meminta sistem menghentikan proses latar aplikasi, dan Android dapat menolak atau menundanya.",
+                    text = "Pembersih otomatis hanya menghapus cache sementara System Cleaner dan folder kosong di folder yang kamu izinkan lewat pemilih folder Android; media dan chat tidak pernah dihapus otomatis. Cache aplikasi lain tidak dapat dihapus langsung oleh aplikasi biasa karena batasan Android. Optimasi RAM meminta sistem menghentikan proses latar aplikasi, dan Android dapat menolak atau menundanya.",
                     icon = Icons.Rounded.Shield,
                     tint = BlueAccent,
                 )
@@ -138,7 +138,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                         )
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            "Membersihkan cache sementara dan meminta sistem menghentikan proses latar, lalu mengukur ulang RAM yang tersedia.",
+                            "Membersihkan cache sementara System Cleaner, menghapus folder kosong di folder yang diizinkan, dan meminta sistem menghentikan proses latar, lalu mengukur ulang RAM yang tersedia.",
                             style = MaterialTheme.typography.labelSmall,
                             color = TextTertiary,
                         )
@@ -163,6 +163,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                             if (current.cleanRan) {
                                 DividerLine()
                                 LabelValueRow("Cache dibersihkan", formatBytes(current.cleanedBytes))
+                                DividerLine()
+                                LabelValueRow("Folder kosong dihapus", "${current.emptyFoldersRemoved} folder")
                             }
                             if (current.ramRan) {
                                 DividerLine()
@@ -245,7 +247,7 @@ private fun MaintenanceRunDialog(context: Context, onDismiss: () -> Unit) {
         mutableStateOf(
             listOf(
                 TaskStep("Membaca status memori"),
-                TaskStep("Membersihkan cache sementara"),
+                TaskStep("Membersihkan cache & folder kosong"),
                 TaskStep("Mengoptimalkan proses latar"),
                 TaskStep("Menyimpan hasil & mengukur ulang"),
             )
@@ -269,9 +271,14 @@ private fun MaintenanceRunDialog(context: Context, onDismiss: () -> Unit) {
         progress = 0.28f
 
         setStep(1, TaskStatus.RUNNING)
-        val cleaned = withContext(Dispatchers.IO) { clearAppCache(context) }
+        val cleanup = withContext(Dispatchers.IO) { runLocalStorageCleanup(context) }
         delay(160)
-        setStep(1, TaskStatus.DONE, "${formatBytes(cleaned)} cache sementara dibersihkan")
+        setStep(
+            1,
+            TaskStatus.DONE,
+            "${formatBytes(cleanup.cacheBytes)} cache dibersihkan • ${cleanup.emptyFoldersRemoved} folder kosong dihapus" +
+                if (cleanup.emptyFoldersFailed > 0) " (${cleanup.emptyFoldersFailed} gagal)" else "",
+        )
         progress = 0.54f
 
         setStep(2, TaskStatus.RUNNING)
@@ -284,12 +291,13 @@ private fun MaintenanceRunDialog(context: Context, onDismiss: () -> Unit) {
         val after = withContext(Dispatchers.IO) { loadMemory(context) }
         recordMaintenance(
             context = context,
-            cleanedBytes = cleaned,
+            cleanedBytes = cleanup.cacheBytes,
             cleanRan = true,
             ramBefore = before.availBytes,
             ramAfter = after.availBytes,
             ramRan = true,
             trimmedCount = trim.attempted,
+            emptyFoldersRemoved = cleanup.emptyFoldersRemoved,
         )
         delay(180)
         val delta = after.availBytes - before.availBytes
@@ -300,7 +308,9 @@ private fun MaintenanceRunDialog(context: Context, onDismiss: () -> Unit) {
             title = "Pemeliharaan selesai",
             message = "${formatBytes(after.availBytes)} RAM tersedia",
             lines = listOf(
-                "Cache sementara dibersihkan: ${formatBytes(cleaned)}",
+                "Cache sementara System Cleaner dibersihkan: ${formatBytes(cleanup.cacheBytes)}",
+                "Folder kosong dihapus: ${cleanup.emptyFoldersRemoved}" +
+                    if (cleanup.emptyFoldersFailed > 0) " (${cleanup.emptyFoldersFailed} gagal dihapus)" else "",
                 "RAM tersedia: ${formatBytes(before.availBytes)} → ${formatBytes(after.availBytes)} (${formatSignedBytes(delta)})",
                 "Permintaan penghentian proses latar: ${trim.attempted} aplikasi",
                 "Android dapat menolak atau menunda penghentian proses latar; angka di atas adalah hasil pengukuran nyata.",

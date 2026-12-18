@@ -52,6 +52,7 @@ import com.example.systemcleaner.ui.components.TrailingIconButton
 import com.example.systemcleaner.ui.screens.AppsScreen
 import com.example.systemcleaner.ui.screens.BatteryScreen
 import com.example.systemcleaner.ui.screens.DeviceScreen
+import com.example.systemcleaner.ui.screens.EmptyFoldersScreen
 import com.example.systemcleaner.ui.screens.HomeScreen
 import com.example.systemcleaner.ui.screens.NetworkScreen
 import com.example.systemcleaner.ui.screens.RamScreen
@@ -83,7 +84,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class Screen {
-    HOME, STORAGE, WHATSAPP, RAM, NETWORK, DEVICE, APPS, BATTERY, TOOLS, SETTINGS
+    HOME, STORAGE, WHATSAPP, EMPTY_FOLDERS, RAM, NETWORK, DEVICE, APPS, BATTERY, TOOLS, SETTINGS
 }
 
 private enum class Tab(val label: String, val icon: ImageVector, val root: Screen) {
@@ -95,7 +96,7 @@ private enum class Tab(val label: String, val icon: ImageVector, val root: Scree
 
 private fun tabFor(screen: Screen): Tab = when (screen) {
     Screen.HOME -> Tab.HOME
-    Screen.STORAGE, Screen.WHATSAPP -> Tab.CLEAN
+    Screen.STORAGE, Screen.WHATSAPP, Screen.EMPTY_FOLDERS -> Tab.CLEAN
     Screen.TOOLS, Screen.RAM, Screen.NETWORK, Screen.APPS, Screen.SETTINGS -> Tab.TOOLS
     Screen.DEVICE, Screen.BATTERY -> Tab.DEVICE
 }
@@ -146,8 +147,12 @@ fun SystemCleanerApp() {
                     onOpenApps = { navigate(Screen.APPS) },
                     onOpenSettings = { navigate(Screen.SETTINGS) },
                 )
-                Screen.STORAGE -> StorageScreen(onOpenWhatsApp = { navigate(Screen.WHATSAPP) })
+                Screen.STORAGE -> StorageScreen(
+                    onOpenWhatsApp = { navigate(Screen.WHATSAPP) },
+                    onOpenEmptyFolders = { navigate(Screen.EMPTY_FOLDERS) },
+                )
                 Screen.WHATSAPP -> WhatsAppScreen(onBack = { goBack() })
+                Screen.EMPTY_FOLDERS -> EmptyFoldersScreen(onBack = { goBack() })
                 Screen.RAM -> RamScreen(onBack = { goBack() })
                 Screen.NETWORK -> NetworkScreen(onBack = { goBack() })
                 Screen.DEVICE -> DeviceScreen(

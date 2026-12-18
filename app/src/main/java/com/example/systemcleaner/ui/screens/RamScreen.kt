@@ -34,10 +34,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.systemcleaner.data.clearAppCache
 import com.example.systemcleaner.data.formatBytes
 import com.example.systemcleaner.data.formatSignedBytes
 import com.example.systemcleaner.data.loadMemory
+import com.example.systemcleaner.data.runLocalStorageCleanup
 import com.example.systemcleaner.data.trimBackgroundProcesses
 import com.example.systemcleaner.ui.components.CardSurface
 import com.example.systemcleaner.ui.components.LinearBar
@@ -160,9 +160,9 @@ fun RamScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     if (lowRamDevice) {
-                        "Perangkat ini terdeteksi sebagai perangkat RAM rendah. Optimasi meminta sistem menghentikan proses latar aplikasi pengguna yang diizinkan."
+                        "Perangkat ini terdeteksi sebagai perangkat RAM rendah. Optimasi membersihkan cache System Cleaner dan folder kosong yang diizinkan, lalu meminta sistem menghentikan proses latar aplikasi pengguna."
                     } else {
-                        "Optimasi mengirim permintaan ke sistem untuk menghentikan proses latar aplikasi, lalu mengukur ulang RAM yang benar-benar tersedia."
+                        "Optimasi membersihkan cache System Cleaner dan folder kosong yang diizinkan, mengirim permintaan ke sistem untuk menghentikan proses latar, lalu mengukur ulang RAM yang benar-benar tersedia."
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = TextTertiary,
@@ -202,7 +202,7 @@ private fun MemoryOptimizeDialog(context: Context, onDismiss: () -> Unit) {
             listOf(
                 TaskStep("Membaca status memori"),
                 TaskStep("Menghentikan proses latar"),
-                TaskStep("Membersihkan cache sementara"),
+                TaskStep("Membersihkan cache & folder kosong"),
                 TaskStep("Mengukur ulang memori"),
             )
         )
@@ -235,9 +235,14 @@ private fun MemoryOptimizeDialog(context: Context, onDismiss: () -> Unit) {
         progress = 0.56f
 
         setStep(2, TaskStatus.RUNNING)
-        val cleaned = withContext(Dispatchers.IO) { clearAppCache(context) }
+        val cleanup = withContext(Dispatchers.IO) { runLocalStorageCleanup(context) }
         delay(160)
-        setStep(2, TaskStatus.DONE, "${formatBytes(cleaned)} cache sementara dibersihkan")
+        setStep(
+            2,
+            TaskStatus.DONE,
+            "${formatBytes(cleanup.cacheBytes)} cache dibersihkan • ${cleanup.emptyFoldersRemoved} folder kosong dihapus" +
+                if (cleanup.emptyFoldersFailed > 0) " (${cleanup.emptyFoldersFailed} gagal)" else "",
+        )
         progress = 0.78f
 
         setStep(3, TaskStatus.RUNNING)
@@ -253,7 +258,9 @@ private fun MemoryOptimizeDialog(context: Context, onDismiss: () -> Unit) {
             lines = listOf(
                 "RAM tersedia: ${formatBytes(before.availBytes)} → ${formatBytes(after.availBytes)} (${formatSignedBytes(delta)})",
                 "Permintaan penghentian proses latar: ${trim.attempted} aplikasi",
-                "Cache sementara dibersihkan: ${formatBytes(cleaned)}",
+                "Cache sementara System Cleaner dibersihkan: ${formatBytes(cleanup.cacheBytes)}",
+                "Folder kosong dihapus: ${cleanup.emptyFoldersRemoved}" +
+                    if (cleanup.emptyFoldersFailed > 0) " (${cleanup.emptyFoldersFailed} gagal dihapus)" else "",
                 "Android dapat menolak atau menunda penghentian proses latar. Angka di atas adalah hasil pengukuran ulang, bukan estimasi.",
             ),
         )

@@ -1,6 +1,8 @@
 package com.example.systemcleaner.ui.screens
 
 import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,7 +47,6 @@ import com.example.systemcleaner.data.HealthSnapshot
 import com.example.systemcleaner.data.MemoryInfo
 import com.example.systemcleaner.data.NetworkInfo
 import com.example.systemcleaner.data.StorageInfo
-import com.example.systemcleaner.data.clearAppCache
 import com.example.systemcleaner.data.computeHealth
 import com.example.systemcleaner.data.formatBytes
 import com.example.systemcleaner.data.formatSignedBytes
@@ -53,6 +54,8 @@ import com.example.systemcleaner.data.loadBattery
 import com.example.systemcleaner.data.loadMemory
 import com.example.systemcleaner.data.loadNetwork
 import com.example.systemcleaner.data.loadStorage
+import com.example.systemcleaner.data.runLocalStorageCleanup
+import com.example.systemcleaner.data.totalOtherAppCacheBytes
 import com.example.systemcleaner.data.trimBackgroundProcesses
 import com.example.systemcleaner.ui.components.CardSurface
 import com.example.systemcleaner.ui.components.IconBadge
@@ -311,7 +314,7 @@ private fun OptimizeFlowDialog(context: Context, onDismiss: () -> Unit) {
         mutableStateOf(
             listOf(
                 TaskStep("Memeriksa kondisi perangkat"),
-                TaskStep("Membersihkan cache sementara"),
+                TaskStep("Membersihkan cache & folder kosong"),
                 TaskStep("Mengoptimalkan proses latar"),
                 TaskStep("Menghitung ulang kesehatan"),
             )
@@ -339,9 +342,24 @@ private fun OptimizeFlowDialog(context: Context, onDismiss: () -> Unit) {
         progress = 0.28f
 
         setStep(1, TaskStatus.RUNNING)
-        val cleaned = withContext(Dispatchers.IO) { clearAppCache(context) }
+        val cleanup = withContext(Dispatchers.IO) { runLocalStorageCleanup(context) }
+        val otherAppCache = withContext(Dispatchers.IO) { totalOtherAppCacheBytes(context) }
         delay(200)
-        setStep(1, TaskStatus.DONE, "${formatBytes(cleaned)} cache sementara dibersihkan")
+        val folderDetail = when {
+            cleanup.emptyFoldersRemoved > 0 && cleanup.emptyFoldersFailed > 0 ->
+                "${cleanup.emptyFoldersRemoved} folder kosong dihapus, ${cleanup.emptyFoldersFailed} gagal"
+            cleanup.emptyFoldersRemoved > 0 ->
+                "${cleanup.emptyFoldersRemoved} folder kosong dihapus"
+            cleanup.emptyFoldersFailed > 0 ->
+                "${cleanup.emptyFoldersFailed} folder kosong gagal dihapus"
+            else ->
+                "belum ada folder kosong di folder yang diizinkan"
+        }
+        setStep(
+            1,
+            TaskStatus.DONE,
+            "${formatBytes(cleanup.cacheBytes)} cache dibersihkan • $folderDetail",
+        )
         progress = 0.52f
 
         setStep(2, TaskStatus.RUNNING)
@@ -367,14 +385,22 @@ private fun OptimizeFlowDialog(context: Context, onDismiss: () -> Unit) {
         result = TaskResult(
             title = "Optimasi selesai",
             message = "Skor kesehatan ${after.health.score} • ${after.health.label}",
-            lines = listOf(
-                "Cache sementara dibersihkan: ${formatBytes(cleaned)}",
+            lines = listOfNotNull(
+                "Cache sementara System Cleaner dibersihkan: ${formatBytes(cleanup.cacheBytes)}",
+                "Folder kosong dihapus: ${cleanup.emptyFoldersRemoved}" +
+                    if (cleanup.emptyFoldersFailed > 0) " (${cleanup.emptyFoldersFailed} gagal dihapus)" else "",
+                if (otherAppCache != null) {
+                    "Cache aplikasi lain terdeteksi: ${formatBytes(otherAppCache)}. Android membatasi aplikasi biasa agar tidak menghapus cache aplikasi lain secara langsung; bersihkan dari Setelan aplikasi."
+                } else {
+                    "Cache aplikasi lain: perlu Android 8.0+ dan izin Akses Penggunaan untuk melihat ukurannya; Android membatasi penghapusan langsung."
+                },
                 "Ruang kosong: ${formatBytes(before.storage.freeBytes)} → ${formatBytes(after.storage.freeBytes)} (${formatSignedBytes(storageDelta)})",
                 "RAM tersedia: ${formatBytes(before.memory.availBytes)} → ${formatBytes(after.memory.availBytes)} (${formatSignedBytes(memoryDelta)})",
                 "Permintaan penghentian proses latar: ${trim.attempted} aplikasi",
                 "Skor kesehatan: ${before.health.score} → ${after.health.score}",
                 "Android dapat menolak atau menunda penghentian proses latar; angka di atas adalah hasil pengukuran nyata.",
             ),
+            actionLabel = "Buka setelan cache aplikasi",
         )
     }
 
@@ -385,5 +411,13 @@ private fun OptimizeFlowDialog(context: Context, onDismiss: () -> Unit) {
         progress = progress,
         result = result,
         onDismiss = onDismiss,
+        onResultAction = {
+            val opened = runCatching {
+                context.startActivity(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
+            }.isSuccess
+            if (!opened) {
+                runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
+            }
+        },
     )
 }
