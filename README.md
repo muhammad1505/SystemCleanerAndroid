@@ -129,3 +129,14 @@ Rilis beta ketiga yang memperbaiki alur optimasi, pratinjau media, dan menambah 
 - **Pembersih WhatsApp** menampilkan cover/pratinjau foto, video, dan stiker di daftar kategori dan layar pemilihan, lengkap dengan nama file, ukuran, dan tanggal agar lebih mudah memilih file yang akan dihapus.
 - **Pengaturan Otomatis** baru dapat dibuka dari ikon gerigi di Beranda atau menu Perkakas: berisi sakelar Pembersih otomatis dan Optimasi RAM otomatis yang dijadwalkan lewat WorkManager sekitar tiap 15 menit saat perangkat aktif dan baterai tidak lemah, tombol pemeliharaan manual dengan progres, serta riwayat hasil terakhir.
 - Catatan jujur: pembersih otomatis hanya menghapus cache sementara milik System Cleaner (media dan chat tidak pernah dihapus otomatis). Permintaan penghentian proses latar dapat ditolak atau ditunda oleh Android; hasil yang ditampilkan adalah pengukuran ulang nyata. Jadwal otomatis dapat ditunda oleh optimasi baterai perangkat.
+
+## Rilis 1.0.0-beta.4
+
+Rilis beta keempat yang memperbarui tes jaringan dan aksi pengelola aplikasi.
+
+- **Tes Jaringan** kini memilih server Speedtest (Ookla) terdekat dari direktori server publik, lalu mengukur ping, jitter, kecepatan unduh, dan unggah memakai koneksi multi-jalur agar hasil lebih akurat. Nama server yang dipakai ditampilkan di hasil dan riwayat.
+- Jika server Speedtest tidak dapat dijangkau, tes otomatis beralih ke server cadangan Cloudflare dan memberi tahu pengguna.
+- Progres tes tetap real-time (tahap, persentase, byte, kecepatan berjalan). Konfirmasi kuota diperbarui: pemakaian hingga sekitar 65 MB per tes (unduh maks. 50 MB, unggah maks. 15 MB).
+- **Pengelola Aplikasi**: mengetuk baris aplikasi kini langsung membuka aplikasinya (bukan halaman info sistem). Jika aplikasi tidak memiliki layar pembuka, barulah halaman info sistem dibuka.
+- Aplikasi pengguna memiliki tombol hapus yang langsung membuka dialog konfirmasi uninstal sistem Android, lalu daftar aplikasi dimuat ulang setelah selesai. Aplikasi sistem tidak menampilkan tombol uninstal.
+- Catatan jujur: tes jaringan memakai direktori dan endpoint publik server Speedtest (Ookla), bukan SDK resmi berlisensi Ookla. Uninstal tetap memerlukan konfirmasi sistem Android; aplikasi sistem tidak dapat diuninstal.
