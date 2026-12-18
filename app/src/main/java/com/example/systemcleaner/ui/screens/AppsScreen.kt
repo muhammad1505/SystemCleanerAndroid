@@ -4,6 +4,8 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -27,10 +29,12 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -78,6 +82,28 @@ fun AppsScreen(onBack: () -> Unit) {
     var tick by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
     var apps by remember { mutableStateOf<List<AppEntry>?>(null) }
+    val uninstallLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { tick++ }
+
+    fun openApp(entry: AppEntry) {
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(entry.packageName)
+        val launched = launchIntent?.let { intent ->
+            runCatching { context.startActivity(intent) }.isSuccess
+        } ?: false
+        if (!launched) {
+            val infoIntent = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:${entry.packageName}"),
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { context.startActivity(infoIntent) }
+        }
+    }
+
+    fun uninstallApp(entry: AppEntry) {
+        val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:${entry.packageName}"))
+        runCatching { uninstallLauncher.launch(intent) }
+    }
 
     LaunchedEffect(tick) {
         apps = withContext(Dispatchers.IO) { loadApps(context) }
@@ -184,14 +210,9 @@ fun AppsScreen(onBack: () -> Unit) {
                 items(filtered, key = { it.packageName }) { entry ->
                     AppRow(
                         entry = entry,
+                        onOpen = { openApp(entry) },
+                        onUninstall = if (entry.isSystem) null else ({ uninstallApp(entry) }),
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                        onClick = {
-                            val intent = Intent(
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.parse("package:${entry.packageName}"),
-                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            runCatching { context.startActivity(intent) }
-                        },
                     )
                 }
             }
@@ -200,7 +221,7 @@ fun AppsScreen(onBack: () -> Unit) {
             Column(Modifier.padding(horizontal = 20.dp)) {
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Mengetuk aplikasi membuka halaman info sistem Android. Penghapusan aplikasi hanya dapat dilakukan melalui konfirmasi sistem.",
+                    "Ketuk aplikasi untuk langsung membukanya. Ikon hapus membuka konfirmasi uninstal sistem Android (khusus aplikasi pengguna); aplikasi sistem tidak dapat diuninstal.",
                     style = MaterialTheme.typography.labelSmall,
                     color = TextTertiary,
                 )
@@ -210,7 +231,12 @@ fun AppsScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun AppRow(entry: AppEntry, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun AppRow(
+    entry: AppEntry,
+    onOpen: () -> Unit,
+    onUninstall: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
     val palette = when (monogramColors(entry.packageName)) {
         0 -> Accent
         1 -> BlueAccent
@@ -220,7 +246,7 @@ private fun AppRow(entry: AppEntry, modifier: Modifier = Modifier, onClick: () -
         shape = RoundedCornerShape(18.dp),
         color = Card,
         border = BorderStroke(1.dp, Stroke),
-        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick),
+        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable(onClick = onOpen),
     ) {
         Row(
             Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
@@ -273,8 +299,25 @@ private fun AppRow(entry: AppEntry, modifier: Modifier = Modifier, onClick: () -
                     color = TextTertiary,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                 )
+            } else if (onUninstall != null) {
+                Spacer(Modifier.width(4.dp))
+                IconButton(onClick = onUninstall, modifier = Modifier.size(38.dp)) {
+                    Icon(
+                        Icons.Rounded.Delete,
+                        contentDescription = "Uninstal ${entry.label}",
+                        tint = TextSecondary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            } else {
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = TextTertiary,
+                    modifier = Modifier.size(18.dp),
+                )
             }
-            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = TextTertiary, modifier = Modifier.size(18.dp))
         }
     }
 }

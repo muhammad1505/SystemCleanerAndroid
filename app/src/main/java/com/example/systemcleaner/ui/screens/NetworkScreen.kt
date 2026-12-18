@@ -41,10 +41,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.example.systemcleaner.data.SpeedTestProgress
+import com.example.systemcleaner.data.SpeedTestResult
 import com.example.systemcleaner.data.formatBytes
 import com.example.systemcleaner.data.loadNetwork
+import com.example.systemcleaner.data.runSpeedTest
 import com.example.systemcleaner.ui.components.CardSurface
 import com.example.systemcleaner.ui.components.EmptyState
 import com.example.systemcleaner.ui.components.GhostButton
@@ -68,31 +72,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.net.HttpURLConnection
-import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private data class SpeedResult(
-    val downloadMbps: Double,
-    val uploadMbps: Double?,
-    val pingMs: Long,
-    val jitterMs: Long,
-)
-
-private data class SpeedProgress(
-    val phaseTitle: String,
-    val detail: String,
-    val progress: Float,
-    val liveMbps: Double? = null,
-    val livePingMs: Long? = null,
-)
-
 private sealed interface SpeedState {
     data object Idle : SpeedState
     data object Testing : SpeedState
-    data class Done(val result: SpeedResult) : SpeedState
+    data class Done(val result: SpeedTestResult) : SpeedState
     data class Failed(val message: String) : SpeedState
 }
 
@@ -103,9 +90,9 @@ fun NetworkScreen(onBack: () -> Unit) {
     var network by remember { mutableStateOf(loadNetwork(context)) }
     var state by remember { mutableStateOf<SpeedState>(SpeedState.Idle) }
     var confirmTest by remember { mutableStateOf(false) }
-    val history = remember { mutableStateListOf<Pair<String, SpeedResult>>() }
+    val history = remember { mutableStateListOf<Pair<String, SpeedTestResult>>() }
     val liveFlow = remember {
-        MutableStateFlow(SpeedProgress("Siap", "Tekan mulai untuk menguji koneksi", 0f))
+        MutableStateFlow(SpeedTestProgress("Siap", "Tekan mulai untuk menguji koneksi", 0f))
     }
     val live by liveFlow.collectAsState()
 
@@ -116,7 +103,11 @@ fun NetworkScreen(onBack: () -> Unit) {
             state = SpeedState.Failed("Tidak ada koneksi internet")
             return
         }
-        liveFlow.value = SpeedProgress("Menyiapkan tes", "Menghubungi server pengukuran…", 0.01f)
+        liveFlow.value = SpeedTestProgress(
+            "Menyiapkan tes",
+            "Memilih server Speedtest terdekat…",
+            0.01f,
+        )
         state = SpeedState.Testing
         scope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -197,6 +188,16 @@ fun NetworkScreen(onBack: () -> Unit) {
                         )
                         Spacer(Modifier.height(10.dp))
                         SpeedGauge(state = state, live = live)
+                        val done = state as? SpeedState.Done
+                        if (done != null) {
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                "Server: ${done.result.serverLabel}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                         if (testing) {
                             Spacer(Modifier.height(10.dp))
                             Column(Modifier.fillMaxWidth()) {
@@ -353,6 +354,13 @@ fun NetworkScreen(onBack: () -> Unit) {
                                             style = MaterialTheme.typography.labelSmall,
                                             color = TextSecondary,
                                         )
+                                        Text(
+                                            "Server ${result.serverLabel}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = TextTertiary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
                                     }
                                     Text(time, style = MaterialTheme.typography.labelSmall, color = TextTertiary)
                                 }
@@ -362,7 +370,7 @@ fun NetworkScreen(onBack: () -> Unit) {
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Tes mengunduh sekitar 5 MB dan mengunggah sekitar 1 MB data. Gunakan koneksi yang kuotanya mencukupi.",
+                    "Tes memilih server Speedtest (Ookla) terdekat lewat direktori server publik dan menguji unduh/unggah multi-koneksi; jika tidak terjangkau, otomatis memakai server cadangan Cloudflare. Pemakaian data hingga sekitar 65 MB per tes.",
                     style = MaterialTheme.typography.labelSmall,
                     color = TextTertiary,
                 )
@@ -385,7 +393,7 @@ fun NetworkScreen(onBack: () -> Unit) {
                     }
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        "Tes akan mengunduh sekitar 5 MB dan mengunggah sekitar 1 MB data melalui koneksi internetmu." +
+                        "Tes akan memilih server Speedtest (Ookla) terdekat dan menguji koneksi multi-jalur. Pemakaian data hingga sekitar 65 MB per tes (unduh maks. 50 MB, unggah maks. 15 MB)." +
                             if (network.isMetered) " Koneksi ini terdeteksi bermeter, jadi gunakan kuota secukupnya." else "",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary,
@@ -410,8 +418,9 @@ fun NetworkScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun SpeedGauge(state: SpeedState, live: SpeedProgress) {
+private fun SpeedGauge(state: SpeedState, live: SpeedTestProgress) {
     val testing = state is SpeedState.Testing
+    val serverPhase = testing && live.phaseTitle.contains("server", ignoreCase = true)
     val pingPhase = testing && live.phaseTitle.contains("ping", ignoreCase = true)
     val uploadPhase = testing && live.phaseTitle.contains("unggah", ignoreCase = true)
     val label = when {
@@ -419,6 +428,7 @@ private fun SpeedGauge(state: SpeedState, live: SpeedProgress) {
         testing -> when {
             pingPhase -> "PING"
             uploadPhase -> "UNGGAH"
+            serverPhase -> "SERVER"
             else -> "UNDUH"
         }
         state is SpeedState.Done -> "SELESAI"
@@ -428,6 +438,7 @@ private fun SpeedGauge(state: SpeedState, live: SpeedProgress) {
         state is SpeedState.Idle -> "—"
         testing -> when {
             pingPhase -> live.livePingMs?.toString() ?: "…"
+            serverPhase -> "…"
             else -> live.liveMbps?.let(::formatMbps) ?: "…"
         }
         state is SpeedState.Done -> formatMbps(state.result.downloadMbps)
@@ -435,7 +446,11 @@ private fun SpeedGauge(state: SpeedState, live: SpeedProgress) {
     }
     val unit = when {
         state is SpeedState.Idle -> "tekan mulai"
-        testing -> if (pingPhase) "ms" else "Mbps"
+        testing -> when {
+            pingPhase -> "ms"
+            serverPhase -> "memilih"
+            else -> "Mbps"
+        }
         state is SpeedState.Done -> "Mbps"
         else -> "coba lagi"
     }
@@ -443,6 +458,7 @@ private fun SpeedGauge(state: SpeedState, live: SpeedProgress) {
         state is SpeedState.Failed -> Danger
         pingPhase -> BlueAccent
         uploadPhase -> BlueAccent
+        serverPhase -> BlueAccent
         testing -> Accent
         else -> Accent
     }
@@ -504,157 +520,3 @@ private fun MetricCell(label: String, value: String, unit: String, modifier: Mod
 }
 
 private fun formatMbps(value: Double): String = String.format(Locale.US, "%.1f", value)
-
-private fun pingOnce(): Long {
-    val start = System.nanoTime()
-    val connection = (URL("https://speed.cloudflare.com/__down?bytes=0").openConnection() as HttpURLConnection).apply {
-        connectTimeout = 8000
-        readTimeout = 8000
-        requestMethod = "GET"
-        useCaches = false
-    }
-    try {
-        connection.inputStream.use { it.readBytes() }
-    } finally {
-        connection.disconnect()
-    }
-    return (System.nanoTime() - start) / 1_000_000
-}
-
-private fun runSpeedTest(onProgress: (SpeedProgress) -> Unit): Result<SpeedResult> = runCatching {
-    onProgress(SpeedProgress("Mengukur ping", "Mengirim 3 paket uji ke server…", 0.02f))
-    val pings = mutableListOf<Long>()
-    for (i in 1..3) {
-        val ms = pingOnce()
-        pings += ms
-        onProgress(
-            SpeedProgress(
-                phaseTitle = "Mengukur ping",
-                detail = "Percobaan $i dari 3 selesai: $ms ms",
-                progress = 0.15f * (i / 3f),
-                livePingMs = pings.minOrNull(),
-            )
-        )
-    }
-    val ping = pings.minOrNull() ?: 0L
-    val jitter = if (pings.size >= 2) (pings.max() - pings.min()).coerceAtLeast(0L) else 0L
-
-    val expectedDownload = 5_000_000L
-    onProgress(
-        SpeedProgress(
-            phaseTitle = "Menguji kecepatan unduh",
-            detail = "Mengunduh 5 MB dari server…",
-            progress = 0.16f,
-            livePingMs = ping,
-        )
-    )
-    val downloadMbps = run {
-        val connection = (URL("https://speed.cloudflare.com/__down?bytes=$expectedDownload").openConnection() as HttpURLConnection).apply {
-            connectTimeout = 10000
-            readTimeout = 25000
-            requestMethod = "GET"
-            useCaches = false
-        }
-        try {
-            val start = System.nanoTime()
-            var total = 0L
-            var lastEmit = 0L
-            connection.inputStream.use { input ->
-                val buffer = ByteArray(16 * 1024)
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read < 0) break
-                    total += read
-                    val elapsedMs = (System.nanoTime() - start) / 1_000_000
-                    if (elapsedMs - lastEmit >= 100 || total >= expectedDownload) {
-                        lastEmit = elapsedMs
-                        val seconds = elapsedMs / 1000.0
-                        val liveMbps = if (seconds > 0.001) (total * 8.0 / 1_000_000.0) / seconds else 0.0
-                        val fraction = (total.toFloat() / expectedDownload).coerceIn(0f, 1f)
-                        onProgress(
-                            SpeedProgress(
-                                phaseTitle = "Menguji kecepatan unduh",
-                                detail = "${formatBytes(total)} dari ${formatBytes(expectedDownload)} terunduh",
-                                progress = 0.15f + 0.55f * fraction,
-                                liveMbps = liveMbps,
-                                livePingMs = ping,
-                            )
-                        )
-                    }
-                }
-            }
-            val seconds = (System.nanoTime() - start) / 1_000_000_000.0
-            if (seconds <= 0.0) 0.0 else (total * 8.0 / 1_000_000.0) / seconds
-        } finally {
-            connection.disconnect()
-        }
-    }
-    onProgress(
-        SpeedProgress(
-            phaseTitle = "Unduh selesai",
-            detail = "${formatMbps(downloadMbps)} Mbps • ${formatBytes(expectedDownload)} data",
-            progress = 0.70f,
-            liveMbps = downloadMbps,
-            livePingMs = ping,
-        )
-    )
-
-    val payloadSize = 1_000_000
-    val uploadMbps = runCatching {
-        val payload = ByteArray(payloadSize)
-        val connection = (URL("https://speed.cloudflare.com/__up").openConnection() as HttpURLConnection).apply {
-            connectTimeout = 10000
-            readTimeout = 25000
-            requestMethod = "POST"
-            doOutput = true
-            useCaches = false
-            setFixedLengthStreamingMode(payloadSize)
-            setRequestProperty("Content-Type", "application/octet-stream")
-        }
-        try {
-            var sent = 0
-            var lastEmit = 0L
-            val start = System.nanoTime()
-            connection.outputStream.use { output ->
-                while (sent < payloadSize) {
-                    val chunk = minOf(16 * 1024, payloadSize - sent)
-                    output.write(payload, sent, chunk)
-                    sent += chunk
-                    val elapsedMs = (System.nanoTime() - start) / 1_000_000
-                    if (elapsedMs - lastEmit >= 100 || sent >= payloadSize) {
-                        lastEmit = elapsedMs
-                        val seconds = elapsedMs / 1000.0
-                        val liveMbps = if (seconds > 0.001) (sent * 8.0 / 1_000_000.0) / seconds else 0.0
-                        val fraction = sent.toFloat() / payloadSize
-                        onProgress(
-                            SpeedProgress(
-                                phaseTitle = "Menguji kecepatan unggah",
-                                detail = "${formatBytes(sent.toLong())} dari ${formatBytes(payloadSize.toLong())} terkirim",
-                                progress = 0.70f + 0.30f * fraction,
-                                liveMbps = liveMbps,
-                                livePingMs = ping,
-                            )
-                        )
-                    }
-                }
-                output.flush()
-            }
-            val seconds = (System.nanoTime() - start) / 1_000_000_000.0
-            connection.inputStream.use { it.readBytes() }
-            if (seconds <= 0.0) 0.0 else (payloadSize * 8.0 / 1_000_000.0) / seconds
-        } finally {
-            connection.disconnect()
-        }
-    }.getOrNull()
-
-    onProgress(
-        SpeedProgress(
-            phaseTitle = "Selesai",
-            detail = "Tes selesai • Ping $ping ms",
-            progress = 1f,
-            liveMbps = uploadMbps ?: downloadMbps,
-            livePingMs = ping,
-        )
-    )
-    SpeedResult(downloadMbps = downloadMbps, uploadMbps = uploadMbps, pingMs = ping, jitterMs = jitter)
-}

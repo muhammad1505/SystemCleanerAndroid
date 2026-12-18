@@ -18,15 +18,20 @@ Dibangun dengan Kotlin, Jetpack Compose, Material 3, dan Plus Jakarta Sans.
 - **Pengoptimal Memori** — RAM tersedia/terpakai; tombol optimalkan meminta
   sistem menghentikan proses latar aplikasi dan membersihkan cache sementara
   dengan progres serta pengukuran ulang RAM (bukan angka palsu).
-- **Tes Jaringan** — status koneksi; tes kecepatan unduh/unggah, ping, dan
-  jitter dengan progres real-time (persentase, byte, kecepatan berjalan) dan
-  konfirmasi pemakaian kuota (sekitar 6 MB per tes).
+- **Tes Jaringan** — status koneksi; memilih server Speedtest (Ookla) terdekat
+  lewat direktori server publik, menguji unduh/unggah multi-koneksi, ping, dan
+  jitter dengan progres real-time (persentase, byte, kecepatan berjalan) serta
+  info server. Jika server tidak terjangkau, otomatis beralih ke server
+  cadangan Cloudflare. Konfirmasi pemakaian kuota ditampilkan sebelum tes
+  (hingga sekitar 65 MB per tes: unduh maks. 50 MB, unggah maks. 15 MB).
 - **Monitor Perangkat** — memori, baterai, suhu, uptime, grafik suhu langsung,
   dan detail perangkat.
 - **Perawatan Baterai** — tingkat pengisian, kesehatan, suhu, tegangan, dan
   akses pengaturan hemat daya.
 - **Pengelola Aplikasi** — daftar aplikasi terpasang lengkap dengan ikon asli
-  dan pencarian; ketuk untuk membuka halaman info aplikasi di sistem.
+  dan pencarian; ketuk aplikasi untuk langsung membukanya, atau tekan ikon
+  hapus untuk membuka konfirmasi uninstal sistem Android (khusus aplikasi
+  pengguna; aplikasi sistem tidak dapat diuninstal).
 - **Pengaturan Otomatis** — jadwal berkala (WorkManager, sekitar tiap 15 menit
   saat perangkat aktif dan baterai tidak lemah) untuk membersihkan cache
   sementara dan meminta sistem mengoptimalkan proses latar, plus tombol
@@ -74,7 +79,11 @@ Build dan pengujian divalidasi melalui GitHub Actions
   aksi pengguna dan konfirmasi sistem Android.
 - Akses media (`READ_MEDIA_*`/`READ_EXTERNAL_STORAGE`) diminta saat fitur
   pembersih media dibuka, bukan saat startup.
-- Tes jaringan memakai kuota internet dan selalu meminta persetujuan pengguna.
+- Tes jaringan memakai kuota internet, menghubungi direktori server publik
+  Speedtest (Ookla) dan/atau Cloudflare tanpa mengirim data identitas pengguna,
+  serta selalu meminta persetujuan pengguna sebelum berjalan. Ini bukan SDK
+  resmi berlisensi Ookla; jika server Speedtest tidak terjangkau, tes memakai
+  server cadangan Cloudflare.
 - Database privat/chat WhatsApp tidak pernah diakses.
 - Penghapusan massal media dengan dialog sistem membutuhkan Android 11+.
 - Data baterai dan suhu bergantung pada API dan model perangkat.
