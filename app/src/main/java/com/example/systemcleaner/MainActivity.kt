@@ -55,6 +55,7 @@ import com.example.systemcleaner.ui.screens.DeviceScreen
 import com.example.systemcleaner.ui.screens.HomeScreen
 import com.example.systemcleaner.ui.screens.NetworkScreen
 import com.example.systemcleaner.ui.screens.RamScreen
+import com.example.systemcleaner.ui.screens.SettingsScreen
 import com.example.systemcleaner.ui.screens.StorageScreen
 import com.example.systemcleaner.ui.screens.ToolsScreen
 import com.example.systemcleaner.ui.screens.WhatsAppScreen
@@ -82,7 +83,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class Screen {
-    HOME, STORAGE, WHATSAPP, RAM, NETWORK, DEVICE, APPS, BATTERY, TOOLS
+    HOME, STORAGE, WHATSAPP, RAM, NETWORK, DEVICE, APPS, BATTERY, TOOLS, SETTINGS
 }
 
 private enum class Tab(val label: String, val icon: ImageVector, val root: Screen) {
@@ -95,7 +96,7 @@ private enum class Tab(val label: String, val icon: ImageVector, val root: Scree
 private fun tabFor(screen: Screen): Tab = when (screen) {
     Screen.HOME -> Tab.HOME
     Screen.STORAGE, Screen.WHATSAPP -> Tab.CLEAN
-    Screen.TOOLS, Screen.RAM, Screen.NETWORK, Screen.APPS -> Tab.TOOLS
+    Screen.TOOLS, Screen.RAM, Screen.NETWORK, Screen.APPS, Screen.SETTINGS -> Tab.TOOLS
     Screen.DEVICE, Screen.BATTERY -> Tab.DEVICE
 }
 
@@ -143,6 +144,7 @@ fun SystemCleanerApp() {
                     onOpenDevice = { navigate(Screen.DEVICE) },
                     onOpenBattery = { navigate(Screen.BATTERY) },
                     onOpenApps = { navigate(Screen.APPS) },
+                    onOpenSettings = { navigate(Screen.SETTINGS) },
                 )
                 Screen.STORAGE -> StorageScreen(onOpenWhatsApp = { navigate(Screen.WHATSAPP) })
                 Screen.WHATSAPP -> WhatsAppScreen(onBack = { goBack() })
@@ -161,7 +163,9 @@ fun SystemCleanerApp() {
                     onOpenDevice = { navigate(Screen.DEVICE) },
                     onOpenBattery = { navigate(Screen.BATTERY) },
                     onOpenApps = { navigate(Screen.APPS) },
+                    onOpenSettings = { navigate(Screen.SETTINGS) },
                 )
+                Screen.SETTINGS -> SettingsScreen(onBack = { goBack() })
             }
         }
 

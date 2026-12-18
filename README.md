@@ -6,22 +6,31 @@ Dibangun dengan Kotlin, Jetpack Compose, Material 3, dan Plus Jakarta Sans.
 ## Fitur
 
 - **Kesehatan Perangkat** — skor kondisi dihitung dari penyimpanan, memori,
-  baterai, dan koneksi; ringkasan cepat dan rekomendasi.
+  baterai, dan koneksi; tombol **Optimalkan Sekarang** menjalankan pemeliharaan
+  nyata (bersihkan cache sementara, minta sistem menghentikan proses latar,
+  ukur ulang) dengan progres dan hasil terukur.
 - **Penyimpanan** — ruang tersedia/terpakai real-time, kategori media dari
   MediaStore setelah izin diberikan, dan akses ke pengaturan penyimpanan sistem.
-- **Pembersih WhatsApp** — tinjau foto, video, audio, dokumen, dan stiker
-  WhatsApp; pilih media lalu hapus melalui dialog konfirmasi sistem Android
-  (Android 11+). Database/chat WhatsApp tidak pernah diakses.
-- **Pengoptimal Memori** — RAM tersedia/terpakai dan tips; tidak membunuh
-  aplikasi lain secara paksa.
-- **Tes Jaringan** — status koneksi, tes kecepatan unduh/unggah, ping, dan
-  jitter dengan konfirmasi pemakaian kuota (sekitar 6 MB per tes).
+- **Pembersih WhatsApp** — menampilkan pratinjau/cover foto, video, audio,
+  dokumen, dan stiker WhatsApp lengkap dengan nama file, ukuran, dan tanggal;
+  pilih media lalu hapus melalui dialog konfirmasi sistem Android (Android 11+).
+  Database/chat WhatsApp tidak pernah diakses.
+- **Pengoptimal Memori** — RAM tersedia/terpakai; tombol optimalkan meminta
+  sistem menghentikan proses latar aplikasi dan membersihkan cache sementara
+  dengan progres serta pengukuran ulang RAM (bukan angka palsu).
+- **Tes Jaringan** — status koneksi; tes kecepatan unduh/unggah, ping, dan
+  jitter dengan progres real-time (persentase, byte, kecepatan berjalan) dan
+  konfirmasi pemakaian kuota (sekitar 6 MB per tes).
 - **Monitor Perangkat** — memori, baterai, suhu, uptime, grafik suhu langsung,
   dan detail perangkat.
 - **Perawatan Baterai** — tingkat pengisian, kesehatan, suhu, tegangan, dan
   akses pengaturan hemat daya.
-- **Pengelola Aplikasi** — daftar aplikasi terpasang dengan pencarian; ketuk
-  untuk membuka halaman info aplikasi di sistem.
+- **Pengelola Aplikasi** — daftar aplikasi terpasang lengkap dengan ikon asli
+  dan pencarian; ketuk untuk membuka halaman info aplikasi di sistem.
+- **Pengaturan Otomatis** — jadwal berkala (WorkManager, sekitar tiap 15 menit
+  saat perangkat aktif dan baterai tidak lemah) untuk membersihkan cache
+  sementara dan meminta sistem mengoptimalkan proses latar, plus tombol
+  pemeliharaan manual dan riwayat hasil terakhir.
 - **Perkakas & Privasi** — akses cepat ke semua alat dan informasi privasi.
 
 ## Desain
@@ -69,6 +78,14 @@ Build dan pengujian divalidasi melalui GitHub Actions
 - Database privat/chat WhatsApp tidak pernah diakses.
 - Penghapusan massal media dengan dialog sistem membutuhkan Android 11+.
 - Data baterai dan suhu bergantung pada API dan model perangkat.
+- Pembersih otomatis hanya menghapus cache sementara milik System Cleaner;
+  media dan chat pengguna tidak pernah dihapus tanpa aksi dan konfirmasi.
+- Penghentian proses latar memakai izin normal `KILL_BACKGROUND_PROCESSES`;
+  Android dapat menolak atau menunda permintaan tersebut dan hasilnya diukur
+  ulang secara nyata.
+- Jadwal otomatis memakai WorkManager dengan interval minimum 15 menit dan
+  dapat ditunda oleh optimasi baterai perangkat.
+- Ikon aplikasi dan pratinjau media dimuat di perangkat, tidak diunggah.
 
 ## Rilis 1.0.0-beta.1
 

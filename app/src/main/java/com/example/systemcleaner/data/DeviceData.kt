@@ -1,11 +1,13 @@
 package com.example.systemcleaner.data
 
 import android.app.ActivityManager
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -15,6 +17,7 @@ import android.os.Environment
 import android.os.StatFs
 import android.os.SystemClock
 import android.provider.MediaStore
+import androidx.core.graphics.drawable.toBitmap
 import java.util.Locale
 import kotlin.math.abs
 
@@ -56,6 +59,7 @@ data class AppEntry(
     val label: String,
     val packageName: String,
     val isSystem: Boolean,
+    val icon: Bitmap? = null,
 )
 
 data class MediaItem(
@@ -165,7 +169,7 @@ fun loadNetwork(context: Context): NetworkInfo {
     return NetworkInfo(true, transport, detail, metered)
 }
 
-fun loadApps(context: Context): List<AppEntry> {
+fun loadApps(context: Context, loadIcons: Boolean = true): List<AppEntry> {
     val pm = context.getPackageManager()
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
     val resolved = pm.queryIntentActivities(intent, 0)
@@ -175,7 +179,14 @@ fun loadApps(context: Context): List<AppEntry> {
         if (activity.packageName == own) return@mapNotNull null
         val label = info.loadLabel(pm)?.toString()?.trim().orEmpty().ifBlank { activity.packageName }
         val isSystem = (info.activityInfo.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-        AppEntry(label = label, packageName = activity.packageName, isSystem = isSystem)
+        val icon = if (loadIcons) {
+            runCatching {
+                info.loadIcon(pm).toBitmap(96, 96, Bitmap.Config.ARGB_8888)
+            }.getOrNull()
+        } else {
+            null
+        }
+        AppEntry(label = label, packageName = activity.packageName, isSystem = isSystem, icon = icon)
     }.distinctBy { it.packageName }
         .sortedWith(compareBy<AppEntry> { it.isSystem }.thenBy { it.label.lowercase(Locale.getDefault()) })
 }
@@ -244,9 +255,15 @@ private fun scanMedia(context: Context, whatsAppOnly: Boolean): WhatsAppScan {
                     else -> "Dokumen"
                 }
                 val id = cursor.getLong(idIdx)
+                val mediaUri = when {
+                    mime.startsWith("image/") -> ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
+                    mime.startsWith("video/") -> ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
+                    mime.startsWith("audio/") -> ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
+                    else -> ContentUris.withAppendedId(collection, id)
+                }
                 items += MediaItem(
                     id = id,
-                    uri = Uri.withAppendedPath(collection, id.toString()),
+                    uri = mediaUri,
                     name = name,
                     sizeBytes = cursor.getLong(sizeIdx),
                     category = category,
@@ -300,6 +317,12 @@ fun formatBytes(bytes: Long): String {
         bytes >= kb -> String.format(Locale.US, "%.0f KB", bytes / kb)
         else -> "$bytes B"
     }
+}
+
+fun formatSignedBytes(delta: Long): String = when {
+    delta > 0 -> "+${formatBytes(delta)}"
+    delta < 0 -> "-${formatBytes(-delta)}"
+    else -> "0 B"
 }
 
 fun formatGbps(bytes: Long): String = formatBytes(bytes)

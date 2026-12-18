@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.example.systemcleaner.ui.theme.Accent
 import com.example.systemcleaner.ui.theme.Bg
 import com.example.systemcleaner.ui.theme.BlueAccent
@@ -431,6 +433,124 @@ fun PillsRow(options: List<String>, selected: String, onSelect: (String) -> Unit
                     color = if (active) InkDark else TextSecondary,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                 )
+            }
+        }
+    }
+}
+
+enum class TaskStatus { PENDING, RUNNING, DONE }
+
+data class TaskStep(
+    val title: String,
+    val status: TaskStatus = TaskStatus.PENDING,
+    val detail: String? = null,
+)
+
+data class TaskResult(
+    val title: String,
+    val message: String,
+    val lines: List<String> = emptyList(),
+)
+
+@Composable
+fun TaskProgressDialog(
+    title: String,
+    subtitle: String,
+    steps: List<TaskStep>,
+    progress: Float,
+    result: TaskResult?,
+    onDismiss: () -> Unit,
+) {
+    Dialog(onDismissRequest = { if (result != null) onDismiss() }) {
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = Card,
+            border = BorderStroke(1.dp, Stroke),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(22.dp)) {
+                if (result == null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(icon = Icons.Rounded.AutoAwesome, tint = Accent, size = 42.dp, iconSize = 22.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(title, style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+                            Spacer(Modifier.height(2.dp))
+                            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Accent)
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    LinearBar(progress = progress, color = Accent, height = 7.dp)
+                    Spacer(Modifier.height(18.dp))
+                    steps.forEachIndexed { index, step ->
+                        TaskStepRow(step)
+                        if (index != steps.lastIndex) Spacer(Modifier.height(11.dp))
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        "Proses berjalan nyata di perangkat. Jangan tutup aplikasi.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextTertiary,
+                    )
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(icon = Icons.Rounded.CheckCircle, tint = Accent, size = 42.dp, iconSize = 22.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(result.title, style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+                            Spacer(Modifier.height(2.dp))
+                            Text(result.message, style = MaterialTheme.typography.bodySmall, color = Accent)
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    result.lines.forEach { line ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
+                            Box(
+                                Modifier.padding(top = 6.dp).size(5.dp)
+                                    .background(Accent, CircleShape)
+                            )
+                            Spacer(Modifier.width(9.dp))
+                            Text(line, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                        }
+                    }
+                    Spacer(Modifier.height(18.dp))
+                    PrimaryButton(text = "Selesai", onClick = onDismiss, icon = null)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TaskStepRow(step: TaskStep) {
+    Row(verticalAlignment = Alignment.Top) {
+        Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
+            when (step.status) {
+                TaskStatus.DONE -> Icon(
+                    Icons.Rounded.CheckCircle,
+                    contentDescription = null,
+                    tint = Accent,
+                    modifier = Modifier.size(18.dp),
+                )
+                TaskStatus.RUNNING -> CircularProgressIndicator(
+                    color = Accent,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(16.dp),
+                )
+                TaskStatus.PENDING -> Box(
+                    Modifier.size(12.dp).border(1.5.dp, TextTertiary, CircleShape)
+                )
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                step.title,
+                style = MaterialTheme.typography.titleSmall,
+                color = if (step.status == TaskStatus.PENDING) TextSecondary else TextPrimary,
+            )
+            if (!step.detail.isNullOrBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(step.detail, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
             }
         }
     }

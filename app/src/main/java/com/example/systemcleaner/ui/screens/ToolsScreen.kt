@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,6 +40,7 @@ fun ToolsScreen(
     onOpenDevice: () -> Unit,
     onOpenBattery: () -> Unit,
     onOpenApps: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -96,6 +98,13 @@ fun ToolsScreen(
                         subtitle = "Lihat dan buka info aplikasi terpasang",
                         tint = Accent,
                         onClick = onOpenApps,
+                    )
+                    ListRow(
+                        icon = Icons.Rounded.Settings,
+                        title = "Pengaturan Otomatis",
+                        subtitle = "Pembersih dan optimasi RAM terjadwal",
+                        tint = BlueAccent,
+                        onClick = onOpenSettings,
                     )
                 }
             }

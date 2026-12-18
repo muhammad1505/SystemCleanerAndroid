@@ -1,5 +1,6 @@
 package com.example.systemcleaner.ui.screens
 
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,26 +11,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,18 +37,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import com.example.systemcleaner.data.BatteryInfo
+import com.example.systemcleaner.data.HealthSnapshot
+import com.example.systemcleaner.data.MemoryInfo
+import com.example.systemcleaner.data.NetworkInfo
+import com.example.systemcleaner.data.StorageInfo
+import com.example.systemcleaner.data.clearAppCache
 import com.example.systemcleaner.data.computeHealth
 import com.example.systemcleaner.data.formatBytes
+import com.example.systemcleaner.data.formatSignedBytes
 import com.example.systemcleaner.data.loadBattery
 import com.example.systemcleaner.data.loadMemory
 import com.example.systemcleaner.data.loadNetwork
 import com.example.systemcleaner.data.loadStorage
+import com.example.systemcleaner.data.trimBackgroundProcesses
 import com.example.systemcleaner.ui.components.CardSurface
 import com.example.systemcleaner.ui.components.IconBadge
 import com.example.systemcleaner.ui.components.ListRow
@@ -57,17 +62,22 @@ import com.example.systemcleaner.ui.components.ScoreRing
 import com.example.systemcleaner.ui.components.ScreenHeader
 import com.example.systemcleaner.ui.components.SectionLabel
 import com.example.systemcleaner.ui.components.StatTile
+import com.example.systemcleaner.ui.components.TaskProgressDialog
+import com.example.systemcleaner.ui.components.TaskResult
+import com.example.systemcleaner.ui.components.TaskStatus
+import com.example.systemcleaner.ui.components.TaskStep
 import com.example.systemcleaner.ui.components.TrailingIconButton
 import com.example.systemcleaner.ui.theme.Accent
 import com.example.systemcleaner.ui.theme.AmberAccent
 import com.example.systemcleaner.ui.theme.BlueAccent
 import com.example.systemcleaner.ui.theme.Card
-import com.example.systemcleaner.ui.theme.CardHigh
-import com.example.systemcleaner.ui.theme.InkDark
 import com.example.systemcleaner.ui.theme.Stroke
 import com.example.systemcleaner.ui.theme.TextPrimary
 import com.example.systemcleaner.ui.theme.TextSecondary
 import com.example.systemcleaner.ui.theme.TextTertiary
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 @Composable
 fun HomeScreen(
@@ -78,10 +88,11 @@ fun HomeScreen(
     onOpenDevice: () -> Unit,
     onOpenBattery: () -> Unit,
     onOpenApps: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val context = LocalContext.current
     var tick by remember { mutableIntStateOf(0) }
-    var showScanDialog by remember { mutableStateOf(false) }
+    var showOptimize by remember { mutableStateOf(false) }
     val storage = remember(tick) { loadStorage() }
     val memory = remember(tick) { loadMemory(context) }
     val battery = remember(tick) { loadBattery(context) }
@@ -98,7 +109,10 @@ fun HomeScreen(
                 subtitle = "Semua yang perlu kamu tahu, dalam satu layar",
                 modifier = Modifier.padding(horizontal = 20.dp),
                 trailing = {
-                    TrailingIconButton(Icons.Rounded.Refresh, "Muat ulang") { tick++ }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TrailingIconButton(Icons.Rounded.Refresh, "Muat ulang") { tick++ }
+                        TrailingIconButton(Icons.Rounded.Settings, "Pengaturan") { onOpenSettings() }
+                    }
                 },
             )
         }
@@ -126,7 +140,7 @@ fun HomeScreen(
                             ScoreRing(score = health.score)
                         }
                         Spacer(Modifier.height(18.dp))
-                        PrimaryButton("Optimalkan Sekarang", onClick = { showScanDialog = true })
+                        PrimaryButton("Optimalkan Sekarang", onClick = { showOptimize = true })
                     }
                 }
             }
@@ -230,15 +244,13 @@ fun HomeScreen(
         }
     }
 
-    if (showScanDialog) {
-        ScanResultDialog(
-            healthLabel = health.label,
-            score = health.score,
-            summary = health.summary,
-            storageText = "${formatBytes(storage.freeBytes)} ruang kosong dari ${formatBytes(storage.totalBytes)}",
-            memoryText = "${formatBytes(memory.availBytes)} memori tersedia",
-            batteryText = "Baterai ${battery.percent}% • ${battery.temperatureC.toInt()}°C",
-            onDismiss = { showScanDialog = false },
+    if (showOptimize) {
+        OptimizeFlowDialog(
+            context = context,
+            onDismiss = {
+                showOptimize = false
+                tick++
+            },
         )
     }
 }
@@ -271,51 +283,107 @@ private fun QuickAccessCard(
     }
 }
 
-@Composable
-private fun ScanResultDialog(
-    healthLabel: String,
-    score: Int,
-    summary: String,
-    storageText: String,
-    memoryText: String,
-    batteryText: String,
-    onDismiss: () -> Unit,
-) {
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(26.dp),
-            color = Card,
-            border = BorderStroke(1.dp, Stroke),
-        ) {
-            Column(Modifier.fillMaxWidth().padding(22.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(icon = Icons.Rounded.CheckCircle, tint = Accent, size = 42.dp, iconSize = 22.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Pemindaian selesai", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
-                        Text("Skor kesehatan $score • $healthLabel", style = MaterialTheme.typography.bodySmall, color = Accent)
-                    }
-                }
-                Spacer(Modifier.height(14.dp))
-                Text(summary, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-                Spacer(Modifier.height(14.dp))
-                ScanSummaryRow("Penyimpanan", storageText)
-                ScanSummaryRow("Memori", memoryText)
-                ScanSummaryRow("Baterai", batteryText)
-                Spacer(Modifier.height(16.dp))
-                PrimaryButton("Tutup", onClick = onDismiss, icon = null)
-            }
-        }
-    }
+private data class DeviceSnapshot(
+    val storage: StorageInfo,
+    val memory: MemoryInfo,
+    val battery: BatteryInfo,
+    val network: NetworkInfo,
+    val health: HealthSnapshot,
+)
+
+private suspend fun readDeviceSnapshot(context: Context): DeviceSnapshot = withContext(Dispatchers.IO) {
+    val storage = loadStorage()
+    val memory = loadMemory(context)
+    val battery = loadBattery(context)
+    val network = loadNetwork(context)
+    DeviceSnapshot(
+        storage = storage,
+        memory = memory,
+        battery = battery,
+        network = network,
+        health = computeHealth(storage, memory, battery, network),
+    )
 }
 
 @Composable
-private fun ScanSummaryRow(label: String, value: String) {
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = TextSecondary, modifier = Modifier.width(84.dp))
-        Text(value, style = MaterialTheme.typography.bodySmall, color = TextPrimary, modifier = Modifier.weight(1f))
+private fun OptimizeFlowDialog(context: Context, onDismiss: () -> Unit) {
+    var steps by remember {
+        mutableStateOf(
+            listOf(
+                TaskStep("Memeriksa kondisi perangkat"),
+                TaskStep("Membersihkan cache sementara"),
+                TaskStep("Mengoptimalkan proses latar"),
+                TaskStep("Menghitung ulang kesehatan"),
+            )
+        )
     }
+    var progress by remember { mutableFloatStateOf(0f) }
+    var result by remember { mutableStateOf<TaskResult?>(null) }
+
+    fun setStep(index: Int, status: TaskStatus, detail: String? = null) {
+        steps = steps.mapIndexed { i, step ->
+            if (i == index) step.copy(status = status, detail = detail) else step
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        setStep(0, TaskStatus.RUNNING)
+        progress = 0.08f
+        val before = readDeviceSnapshot(context)
+        delay(220)
+        setStep(
+            0,
+            TaskStatus.DONE,
+            "Penyimpanan ${formatBytes(before.storage.freeBytes)} kosong • RAM ${formatBytes(before.memory.availBytes)} tersedia",
+        )
+        progress = 0.28f
+
+        setStep(1, TaskStatus.RUNNING)
+        val cleaned = withContext(Dispatchers.IO) { clearAppCache(context) }
+        delay(200)
+        setStep(1, TaskStatus.DONE, "${formatBytes(cleaned)} cache sementara dibersihkan")
+        progress = 0.52f
+
+        setStep(2, TaskStatus.RUNNING)
+        val trim = withContext(Dispatchers.IO) { trimBackgroundProcesses(context) }
+        delay(180)
+        setStep(2, TaskStatus.DONE, "Permintaan dikirim untuk ${trim.attempted} aplikasi latar")
+        progress = 0.78f
+
+        setStep(3, TaskStatus.RUNNING)
+        val after = readDeviceSnapshot(context)
+        delay(180)
+        val scoreDelta = after.health.score - before.health.score
+        val scoreDeltaText = when {
+            scoreDelta > 0 -> " (+$scoreDelta)"
+            scoreDelta < 0 -> " ($scoreDelta)"
+            else -> ""
+        }
+        setStep(3, TaskStatus.DONE, "Skor ${before.health.score} → ${after.health.score}$scoreDeltaText")
+        progress = 1f
+
+        val storageDelta = after.storage.freeBytes - before.storage.freeBytes
+        val memoryDelta = after.memory.availBytes - before.memory.availBytes
+        result = TaskResult(
+            title = "Optimasi selesai",
+            message = "Skor kesehatan ${after.health.score} • ${after.health.label}",
+            lines = listOf(
+                "Cache sementara dibersihkan: ${formatBytes(cleaned)}",
+                "Ruang kosong: ${formatBytes(before.storage.freeBytes)} → ${formatBytes(after.storage.freeBytes)} (${formatSignedBytes(storageDelta)})",
+                "RAM tersedia: ${formatBytes(before.memory.availBytes)} → ${formatBytes(after.memory.availBytes)} (${formatSignedBytes(memoryDelta)})",
+                "Permintaan penghentian proses latar: ${trim.attempted} aplikasi",
+                "Skor kesehatan: ${before.health.score} → ${after.health.score}",
+                "Android dapat menolak atau menunda penghentian proses latar; angka di atas adalah hasil pengukuran nyata.",
+            ),
+        )
+    }
+
+    TaskProgressDialog(
+        title = "Mengoptimalkan perangkat",
+        subtitle = if (result == null) "Menjalankan pemeliharaan nyata…" else "Selesai",
+        steps = steps,
+        progress = progress,
+        result = result,
+        onDismiss = onDismiss,
+    )
 }
