@@ -29,8 +29,8 @@ android {
         applicationId = "com.example.systemcleaner"
         minSdk = 23
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.0.0-beta.6"
+        versionCode = 7
+        versionName = "1.0.0-beta.7"
 
         resourceConfigurations += listOf("in", "id")
     }

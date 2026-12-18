@@ -195,3 +195,13 @@ Rilis beta keenam yang menambah hapus cache aplikasi lain lewat layanan aksesibi
 - Tombol **Optimalkan Sekarang** di Beranda kini punya langkah tambahan **Membersihkan cache aplikasi lain** yang berjalan hanya bila izin Akses Penggunaan dan layanan aksesibilitas aktif.
 - Layanan hanya berjalan setelah kamu mengaktifkannya di Setelan aksesibilitas dan menekan tombol; isi layar tidak dikirim ke mana pun. Di Android 13+ APK sideload perlu mengizinkan "Setelan terbatas" untuk layanan aksesibilitas.
 - Catatan jujur: fitur ini bergantung pada label tombol di layar Setelan yang bisa berbeda antar merek. Di sebagian perangkat pembersihan otomatis bisa gagal dan laporannya akan menunjukkan kegagalan tersebut. Fitur ini belum diuji di semua perangkat.
+
+## Rilis 1.0.0-beta.7
+
+Rilis beta ketujuh yang memperkuat hapus cache aplikasi lain lewat layanan aksesibilitas.
+
+- Pencocokan label tombol Setelan kini lebih fleksibel, termasuk label yang disertai ukuran cache atau variasi penulisan antar merek.
+- Tombol yang tidak bisa diklik lewat aksesibilitas kini dicoba lewat ketukan koordinat cadangan, dan halaman Setelan digulir bila tombol belum terlihat.
+- Layar Penyimpanan kini membedakan layanan aksesibilitas yang sudah terdaftar dan yang sudah tersambung. Bila belum tersambung, tombol mengarah ke Setelan aksesibilitas dengan petunjuk.
+- Jika pembersihan gagal, layar Penyimpanan menampilkan alasan kegagalannya agar mudah dilaporkan.
+- Catatan jujur: fitur ini masih eksperimental dan belum diuji di perangkat. Keberhasilan tetap bergantung pada tampilan Setelan tiap merek. Google Play Protect dapat memblokir pemasangan APK sideload yang memakai layanan aksesibilitas; itu peringatan sistem dan aplikasi tidak mencoba melewatinya.
