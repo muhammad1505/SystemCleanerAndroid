@@ -181,3 +181,12 @@ Rilis beta kelima yang menambah pembersih folder kosong, ukuran cache aplikasi, 
 - **Pengelola Aplikasi**: tombol **Pilih** memungkinkan kamu menandai beberapa aplikasi pengguna lalu menghapusnya berurutan. Setiap uninstal tetap memakai dialog konfirmasi sistem Android, hasilnya diperiksa ulang, dan aplikasi sistem tidak bisa diuninstal.
 - Tombol **Optimalkan Sekarang** dan pemeliharaan otomatis kini juga menghapus folder kosong di folder yang sudah kamu izinkan.
 - Catatan jujur: Android tidak mengizinkan aplikasi biasa menghapus cache aplikasi lain secara langsung. System Cleaner hanya menghapus cache miliknya sendiri; untuk aplikasi lain, ukuran cache hanya ditampilkan setelah izin Akses Penggunaan diberikan dan pembersihannya lewat Setelan aplikasi. Tanpa izin tersebut, ukuran cache aplikasi lain tidak ditampilkan.
+
+## Rilis 1.0.0-beta.6
+
+Rilis beta keenam yang menambah hapus cache aplikasi lain lewat layanan aksesibilitas opsional.
+
+- **Hapus cache otomatis** baru di layar Penyimpanan: setelah izin **Akses Penggunaan** dan layanan aksesibilitas **Hapus cache otomatis** diaktifkan, tombol **Hapus cache N aplikasi** membuka halaman Setelan tiap aplikasi lalu menekan tombol "Hapus cache" secara otomatis. Progres dan hasil per aplikasi ditampilkan apa adanya.
+- Tombol **Optimalkan Sekarang** di Beranda kini punya langkah tambahan **Membersihkan cache aplikasi lain** yang berjalan hanya bila izin Akses Penggunaan dan layanan aksesibilitas aktif.
+- Layanan hanya berjalan setelah kamu mengaktifkannya di Setelan aksesibilitas dan menekan tombol; isi layar tidak dikirim ke mana pun. Di Android 13+ APK sideload perlu mengizinkan "Setelan terbatas" untuk layanan aksesibilitas.
+- Catatan jujur: fitur ini bergantung pada label tombol di layar Setelan yang bisa berbeda antar merek. Di sebagian perangkat pembersihan otomatis bisa gagal dan laporannya akan menunjukkan kegagalan tersebut. Fitur ini belum diuji di semua perangkat.
