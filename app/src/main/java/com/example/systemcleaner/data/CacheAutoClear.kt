@@ -27,6 +27,7 @@ data class CacheClearStatus(
     val cleared: Int = 0,
     val failed: Int = 0,
     val currentLabel: String? = null,
+    val lastError: String? = null,
 )
 
 /**
@@ -40,36 +41,54 @@ object CacheAutoClear {
 
     private const val STEP_TIMEOUT_MS = 12_000L
     private const val CHECK_DELAY_MS = 350L
+    private const val CHECK_RETRY_MS = 600L
     private const val ADVANCE_DELAY_MS = 700L
     private const val MAX_NODES = 600
+    private const val MAX_SCROLLS = 2
+    private const val MIN_CHECKS_BEFORE_SCROLL = 3
 
     private val clearCacheLabels = setOf(
         "clear cache",
+        "clear cached data",
+        "clean cache",
+        "empty cache",
         "hapus cache",
+        "hapus cache aplikasi",
         "kosongkan cache",
         "bersihkan cache",
+        "bersihkan cache aplikasi",
     )
     private val storageLabels = setOf(
         "storage & cache",
         "penyimpanan & cache",
         "storage and cache",
         "penyimpanan dan cache",
+        "data & cache",
+        "data dan cache",
         "storage",
         "penyimpanan",
+        "storage usage",
+        "penggunaan penyimpanan",
     )
+    private val whitespace = Regex("\\s+")
 
     @Volatile
     var status: CacheClearStatus = CacheClearStatus()
         private set
 
     private val handler = Handler(Looper.getMainLooper())
-    private var appContext: Context? = null
+    @Volatile
     private var service: AccessibilityService? = null
+    private var appContext: Context? = null
     private var targets: List<CacheClearTarget> = emptyList()
     private var index = 0
     private var cleared = 0
     private var failed = 0
+    private var lastError: String? = null
     private var storageClicked = false
+    private var pageSeen = false
+    private var screenChecks = 0
+    private var scrollAttempts = 0
     private var checkPending = false
     private var advancing = false
     private var timeout: Runnable? = null
@@ -87,17 +106,24 @@ object CacheAutoClear {
         }
     }
 
+    fun isConnected(): Boolean = service != null
+
     fun start(context: Context, targets: List<CacheClearTarget>): Boolean {
         if (status.running) return false
         if (targets.isEmpty()) return false
         if (!isServiceEnabled(context)) return false
+        if (service == null) return false
         appContext = context.applicationContext
         resetHandler()
         this.targets = targets
         index = 0
         cleared = 0
         failed = 0
+        lastError = null
         storageClicked = false
+        pageSeen = false
+        screenChecks = 0
+        scrollAttempts = 0
         status = CacheClearStatus(
             running = true,
             total = targets.size,
@@ -120,6 +146,7 @@ object CacheAutoClear {
             cleared = cleared,
             failed = failed + (total - processed),
             currentLabel = null,
+            lastError = lastError,
         )
         returnToApp()
     }
@@ -157,7 +184,7 @@ object CacheAutoClear {
         advancing = false
     }
 
-    private fun scheduleCheck() {
+    private fun scheduleCheck(delayMs: Long = CHECK_DELAY_MS) {
         if (checkPending || advancing || !status.running) return
         checkPending = true
         handler.postDelayed({
@@ -165,7 +192,7 @@ object CacheAutoClear {
             if (status.running && !advancing) {
                 runCatching { inspectScreen() }
             }
-        }, CHECK_DELAY_MS)
+        }, delayMs)
     }
 
     private fun scheduleTimeout() {
@@ -175,10 +202,16 @@ object CacheAutoClear {
             if (service == null) {
                 failed += targets.size - index
                 index = targets.size
+                lastError = "Layanan aksesibilitas belum tersambung"
                 finish()
                 return@Runnable
             }
             failed++
+            lastError = when {
+                !pageSeen -> "Halaman Setelan tidak dapat dibaca"
+                !storageClicked -> "Baris penyimpanan tidak ditemukan di halaman Setelan"
+                else -> "Tombol Hapus cache tidak ditemukan di halaman Setelan"
+            }
             advance()
         }
         timeout = runnable
@@ -193,12 +226,16 @@ object CacheAutoClear {
             return
         }
         storageClicked = false
+        pageSeen = false
+        screenChecks = 0
+        scrollAttempts = 0
         advancing = false
         status = status.copy(
             processed = index,
             cleared = cleared,
             failed = failed,
             currentLabel = target.label,
+            lastError = lastError,
         )
         val intent = Intent(
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -207,6 +244,7 @@ object CacheAutoClear {
         val opened = runCatching { context.startActivity(intent) }.isSuccess
         if (!opened) {
             failed++
+            lastError = "Halaman Setelan aplikasi tidak dapat dibuka"
             advance()
             return
         }
@@ -216,12 +254,21 @@ object CacheAutoClear {
 
     private fun inspectScreen() {
         if (!status.running || advancing) return
-        val svc = service ?: return
-        val root = svc.rootInActiveWindow ?: return
-        val rootPackage = root.packageName?.toString().orEmpty()
-        if (!isSettingsPackage(rootPackage)) return
+        val svc = service
+        if (svc == null) {
+            scheduleCheck(CHECK_RETRY_MS)
+            return
+        }
+        val root = svc.rootInActiveWindow
+        val rootPackage = root?.packageName?.toString().orEmpty()
+        if (root == null || !isSettingsPackage(rootPackage)) {
+            scheduleCheck(CHECK_RETRY_MS)
+            return
+        }
+        pageSeen = true
+        screenChecks++
 
-        val clearNode = findClickableNode(root, clearCacheLabels)
+        val clearNode = findMatchingNode(root, clearCacheLabels, allowPrefix = true)
         if (clearNode != null) {
             if (clickNode(svc, clearNode)) {
                 cleared++
@@ -232,17 +279,34 @@ object CacheAutoClear {
                     advancing = false
                     if (status.running) advance()
                 }, ADVANCE_DELAY_MS)
+            } else {
+                scheduleCheck(CHECK_RETRY_MS)
             }
             return
         }
 
         if (!storageClicked) {
-            val storageNode = findClickableNode(root, storageLabels)
+            val storageNode = findMatchingNode(root, storageLabels, allowPrefix = false)
             if (storageNode != null && clickNode(svc, storageNode)) {
                 storageClicked = true
+                screenChecks = 0
+                scrollAttempts = 0
                 scheduleCheck()
+                return
+            }
+        } else if (screenChecks >= MIN_CHECKS_BEFORE_SCROLL && scrollAttempts < MAX_SCROLLS) {
+            val scrollable = findScrollableNode(root)
+            if (scrollable != null && runCatching {
+                    scrollable.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                }.getOrDefault(false)
+            ) {
+                scrollAttempts++
+                screenChecks = 0
+                scheduleCheck(CHECK_RETRY_MS)
+                return
             }
         }
+        scheduleCheck(CHECK_RETRY_MS)
     }
 
     private fun advance() {
@@ -261,6 +325,7 @@ object CacheAutoClear {
             cleared = cleared,
             failed = failed,
             currentLabel = null,
+            lastError = lastError,
         )
         targets = emptyList()
         returnToApp()
@@ -277,16 +342,18 @@ object CacheAutoClear {
         runCatching { context.startActivity(launch) }
     }
 
-    private fun findClickableNode(root: AccessibilityNodeInfo, labels: Set<String>): AccessibilityNodeInfo? {
+    private fun findMatchingNode(
+        root: AccessibilityNodeInfo,
+        labels: Set<String>,
+        allowPrefix: Boolean,
+    ): AccessibilityNodeInfo? {
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
         var visited = 0
         while (queue.isNotEmpty() && visited < MAX_NODES) {
             val node = queue.removeFirst()
             visited++
-            if (matches(node, labels)) {
-                clickableTarget(node)?.let { return it }
-            }
+            if (matches(node, labels, allowPrefix)) return node
             var i = 0
             while (i < node.childCount) {
                 node.getChild(i)?.let { queue.add(it) }
@@ -296,33 +363,83 @@ object CacheAutoClear {
         return null
     }
 
-    private fun matches(node: AccessibilityNodeInfo, labels: Set<String>): Boolean {
-        val text = node.text?.toString()?.trim()?.lowercase().orEmpty()
-        val description = node.contentDescription?.toString()?.trim()?.lowercase().orEmpty()
-        return (text.isNotEmpty() && labels.contains(text)) ||
-            (description.isNotEmpty() && labels.contains(description))
-    }
-
-    private fun clickableTarget(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-        var current: AccessibilityNodeInfo? = node
-        var depth = 0
-        while (current != null && depth < 5) {
-            if (current.isClickable && current.isEnabled) return current
-            current = current.parent
-            depth++
+    private fun findScrollableNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        var visited = 0
+        while (queue.isNotEmpty() && visited < MAX_NODES) {
+            val node = queue.removeFirst()
+            visited++
+            if (node.isScrollable && node.isEnabled) return node
+            var i = 0
+            while (i < node.childCount) {
+                node.getChild(i)?.let { queue.add(it) }
+                i++
+            }
         }
         return null
     }
 
-    private fun clickNode(svc: AccessibilityService, node: AccessibilityNodeInfo): Boolean {
-        val clicked = runCatching {
-            node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        }.getOrDefault(false)
-        if (clicked) return true
+    private fun normalizeText(raw: CharSequence?): String =
+        raw?.toString()
+            ?.trim()
+            ?.lowercase()
+            ?.replace(whitespace, " ")
+            ?.trimEnd('.', ':', ' ')
+            .orEmpty()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+    private fun matches(
+        node: AccessibilityNodeInfo,
+        labels: Set<String>,
+        allowPrefix: Boolean,
+    ): Boolean {
+        val candidates = listOfNotNull(node.text, node.contentDescription)
+        for (raw in candidates) {
+            val normalized = normalizeText(raw)
+            if (normalized.isEmpty()) continue
+            for (label in labels) {
+                if (normalized == label) return true
+                if (allowPrefix && (
+                        normalized.startsWith("$label ") ||
+                            normalized.startsWith("$label(") ||
+                            normalized.startsWith("$label -") ||
+                            normalized.startsWith("$label:")
+                        )
+                ) {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    private fun clickNode(svc: AccessibilityService, node: AccessibilityNodeInfo): Boolean {
+        var current: AccessibilityNodeInfo? = node
+        var depth = 0
+        while (current != null && depth <= 5) {
+            val candidate = current
+            if (candidate.isClickable && candidate.isEnabled) {
+                val clicked = runCatching {
+                    candidate.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                }.getOrDefault(false)
+                if (clicked) return true
+                if (tapBounds(svc, candidate)) return true
+                break
+            }
+            current = candidate.parent
+            depth++
+        }
+        return tapBounds(svc, node)
+    }
+
+    private fun tapBounds(svc: AccessibilityService, node: AccessibilityNodeInfo): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
+        var current: AccessibilityNodeInfo? = node
+        var depth = 0
+        while (current != null && depth < 4) {
+            val candidate = current
             val bounds = Rect()
-            node.getBoundsInScreen(bounds)
+            candidate.getBoundsInScreen(bounds)
             if (bounds.width() > 0 && bounds.height() > 0) {
                 val path = Path().apply {
                     moveTo(bounds.exactCenterX(), bounds.exactCenterY())
@@ -335,6 +452,8 @@ object CacheAutoClear {
                 }.getOrDefault(false)
                 if (dispatched) return true
             }
+            current = candidate.parent
+            depth++
         }
         return false
     }

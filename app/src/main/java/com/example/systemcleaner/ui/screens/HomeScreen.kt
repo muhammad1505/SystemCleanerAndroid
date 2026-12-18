@@ -380,7 +380,8 @@ private fun OptimizeFlowDialog(context: Context, onDismiss: () -> Unit) {
         }
         val otherAppCache = if (usageGranted) cacheInfos.sumOf { it.cacheBytes } else null
         val autoClearEnabled = CacheAutoClear.isServiceEnabled(context)
-        val autoTargets = if (autoClearEnabled) {
+        val autoServiceConnected = CacheAutoClear.isConnected()
+        val autoTargets = if (autoClearEnabled && autoServiceConnected) {
             cacheInfos
                 .filter { it.cacheBytes > 0 }
                 .take(CacheAutoClear.MAX_TARGETS)
@@ -412,6 +413,7 @@ private fun OptimizeFlowDialog(context: Context, onDismiss: () -> Unit) {
             autoStarted -> "$autoCleared aplikasi dibersihkan, $autoFailed gagal"
             !usageGranted -> "butuh izin Akses Penggunaan"
             !autoClearEnabled -> "layanan aksesibilitas belum aktif"
+            !autoServiceConnected -> "layanan aksesibilitas belum tersambung"
             autoTargets.isEmpty() -> "tidak ada cache aplikasi lain"
             else -> "pembersihan otomatis tidak dapat dimulai"
         }
@@ -456,6 +458,8 @@ private fun OptimizeFlowDialog(context: Context, onDismiss: () -> Unit) {
                         "Cache aplikasi lain: perlu Android 8.0+ dan izin Akses Penggunaan untuk melihat ukurannya."
                     !autoClearEnabled && (otherAppCache ?: 0L) > 0L ->
                         "Cache aplikasi lain terdeteksi: ${otherCacheLabel ?: "0 B"}. Aktifkan layanan aksesibilitas \"Hapus cache otomatis\" di Penyimpanan agar bisa dibersihkan langsung, atau bersihkan dari Setelan aplikasi."
+                    autoClearEnabled && !autoServiceConnected && (otherAppCache ?: 0L) > 0L ->
+                        "Layanan aksesibilitas belum tersambung. Buka Setelan aksesibilitas, lalu matikan dan nyalakan lagi layanan \"Hapus cache otomatis\"."
                     autoStarted -> "Cache aplikasi lain tidak perlu dibersihkan."
                     else -> null
                 },

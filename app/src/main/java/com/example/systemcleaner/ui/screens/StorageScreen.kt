@@ -107,6 +107,7 @@ fun StorageScreen(
     var cacheApps by remember { mutableStateOf<List<AppCacheInfo>>(emptyList()) }
     var cacheLoading by remember { mutableStateOf(false) }
     var autoClearEnabled by remember { mutableStateOf(false) }
+    var autoServiceConnected by remember { mutableStateOf(false) }
     var autoStatus by remember { mutableStateOf(CacheAutoClear.status) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -145,6 +146,7 @@ fun StorageScreen(
 
     LaunchedEffect(Unit) {
         while (true) {
+            autoServiceConnected = CacheAutoClear.isConnected()
             val latest = CacheAutoClear.status
             if (latest != autoStatus) {
                 autoStatus = latest
@@ -407,6 +409,14 @@ fun StorageScreen(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = TextSecondary,
                                     )
+                                    autoStatus.lastError?.let { reason ->
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            "Alasan terakhir: $reason",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = TextTertiary,
+                                        )
+                                    }
                                     Spacer(Modifier.height(8.dp))
                                 }
                                 if (autoStatus.running) {
@@ -421,15 +431,16 @@ fun StorageScreen(
                                         color = TextSecondary,
                                     )
                                 } else if (autoTargets.isNotEmpty()) {
+                                    val ready = autoClearEnabled && autoServiceConnected
                                     PrimaryButton(
-                                        text = if (autoClearEnabled) {
-                                            "Hapus cache ${autoTargets.size} aplikasi"
-                                        } else {
-                                            "Aktifkan hapus cache otomatis"
+                                        text = when {
+                                            !autoClearEnabled -> "Aktifkan hapus cache otomatis"
+                                            !autoServiceConnected -> "Layanan belum tersambung – buka Setelan aksesibilitas"
+                                            else -> "Hapus cache ${autoTargets.size} aplikasi"
                                         },
-                                        icon = if (autoClearEnabled) Icons.Rounded.DeleteSweep else Icons.Rounded.AccessibilityNew,
+                                        icon = if (ready) Icons.Rounded.DeleteSweep else Icons.Rounded.AccessibilityNew,
                                         onClick = {
-                                            if (!autoClearEnabled) {
+                                            if (!ready) {
                                                 val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
                                                 val launched = runCatching { accessibilityLauncher.launch(intent) }.isSuccess
                                                 if (!launched) {
@@ -443,10 +454,13 @@ fun StorageScreen(
                                     Spacer(Modifier.height(8.dp))
                                 }
                                 Text(
-                                    if (autoClearEnabled) {
-                                        "Tombol di atas membuka Setelan tiap aplikasi lalu menekan Hapus cache lewat layanan aksesibilitas. System Cleaner tidak menghapus cache aplikasi lain secara langsung. Biarkan layar menyala sampai selesai."
-                                    } else {
-                                        "Ketuk aplikasi untuk membuka Setelan aplikasi. Agar bisa menghapus langsung, aktifkan layanan aksesibilitas \"Hapus cache otomatis\" (System Cleaner). Di Android 13+, APK sideload perlu mengizinkan Setelan terbatas dulu."
+                                    when {
+                                        !autoClearEnabled ->
+                                            "Ketuk aplikasi untuk membuka Setelan aplikasi. Agar bisa menghapus langsung, aktifkan layanan aksesibilitas \"Hapus cache otomatis\" (System Cleaner). Di Android 13+, APK sideload perlu mengizinkan Setelan terbatas dulu."
+                                        !autoServiceConnected ->
+                                            "Layanan aksesibilitas terdaftar tetapi belum tersambung. Buka Setelan aksesibilitas, matikan lalu nyalakan lagi layanan \"Hapus cache otomatis\". Jika sakelar tidak bisa diubah, izinkan Setelan terbatas dulu di Setelan aplikasi ini."
+                                        else ->
+                                            "Tombol di atas membuka Setelan tiap aplikasi lalu menekan Hapus cache lewat layanan aksesibilitas. System Cleaner tidak menghapus cache aplikasi lain secara langsung. Biarkan layar menyala sampai selesai. Label Setelan bisa berbeda antar merek; bila gagal, alasan ditampilkan di atas."
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextTertiary,
