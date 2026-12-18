@@ -77,3 +77,17 @@ Rilis beta pertama System Cleaner untuk uji coba di perangkat.
 - Kerangka UI Jetpack Compose untuk Beranda, Pembersih Penyimpanan, WhatsApp Cleaner, RAM Booster, Tes Jaringan, Monitor Perangkat, dan Pengelola Aplikasi.
 - Tombol fitur masih berupa kerangka; pemindaian media, informasi perangkat, dan tes jaringan sungguhan belum diimplementasikan.
 - APK rilis ditandatangani dan dipublikasikan sebagai pre-release beta.
+
+## Rilis 1.0.0-beta.2
+
+Rilis beta kedua dengan tampilan baru dan fitur yang membaca kondisi perangkat secara nyata.
+
+- Tampilan baru bergaya gelap premium dengan font Plus Jakarta Sans, ikon peluncur adaptif, splash screen, dan navigasi empat tab: Beranda, Bersihkan, Perkakas, Perangkat.
+- Beranda menampilkan skor kesehatan perangkat dari ruang penyimpanan, memori, baterai, dan koneksi.
+- Penyimpanan menampilkan ruang kosong/terpakai sebenarnya dan kategori media setelah izin akses media diberikan.
+- Pembersih WhatsApp menampilkan foto, video, audio, dokumen, dan stiker WhatsApp; penghapusan hanya lewat dialog konfirmasi sistem Android (Android 11+) dan tidak menyentuh database chat.
+- Monitor Perangkat menampilkan suhu baterai langsung, uptime, dan grafik sederhana; Perawatan Baterai menampilkan kesehatan, suhu, tegangan, serta akses pengaturan hemat daya.
+- Tes Jaringan mengukur kecepatan unduh/unggah, ping, dan jitter setelah kamu menyetujui pemakaian kuota (sekitar 6 MB per tes).
+- Pengelola Aplikasi menampilkan daftar aplikasi terpasang dengan pencarian dan membuka info aplikasi di pengaturan sistem.
+- Pengoptimal Memori menampilkan RAM tersedia/terpakai dan tips; aplikasi lain tidak dihentikan secara paksa.
+- Catatan: angka dan ketersediaan data dapat berbeda tergantung model dan versi Android perangkat. Penghapusan massal media membutuhkan Android 11 ke atas.
