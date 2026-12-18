@@ -342,7 +342,7 @@ fun InfoBanner(
     title: String,
     text: String,
     modifier: Modifier = Modifier,
-    icon: ImageVector = Icons.Rounded.Info,
+    icon: ImageVector = Icons.Rounded.AutoAwesome,
     tint: Color = Accent,
 ) {
     Surface(

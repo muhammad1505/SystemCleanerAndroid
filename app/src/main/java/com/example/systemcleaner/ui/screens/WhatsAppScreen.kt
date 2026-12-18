@@ -164,7 +164,7 @@ fun WhatsAppScreen(onBack: () -> Unit) {
                             onCheckedChange = null,
                             colors = CheckboxDefaults.colors(
                                 checkedColor = Accent,
-                                onCheckedColor = InkDark,
+                                checkmarkColor = InkDark,
                                 uncheckedColor = TextTertiary,
                             ),
                         )
@@ -396,7 +396,7 @@ private fun MediaSelectRow(
                 onCheckedChange = { onToggle() },
                 colors = CheckboxDefaults.colors(
                     checkedColor = Accent,
-                    onCheckedColor = InkDark,
+                    checkmarkColor = InkDark,
                     uncheckedColor = TextTertiary,
                 ),
             )
