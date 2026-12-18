@@ -108,3 +108,15 @@ Rilis beta kedua dengan tampilan baru dan fitur yang membaca kondisi perangkat s
 - Pengelola Aplikasi menampilkan daftar aplikasi terpasang dengan pencarian dan membuka info aplikasi di pengaturan sistem.
 - Pengoptimal Memori menampilkan RAM tersedia/terpakai dan tips; aplikasi lain tidak dihentikan secara paksa.
 - Catatan: angka dan ketersediaan data dapat berbeda tergantung model dan versi Android perangkat. Penghapusan massal media membutuhkan Android 11 ke atas.
+
+## Rilis 1.0.0-beta.3
+
+Rilis beta ketiga yang memperbaiki alur optimasi, pratinjau media, dan menambah otomatisasi.
+
+- Tombol **Optimalkan Sekarang** di Beranda kini menjalankan proses nyata langkah demi langkah dengan progres: memeriksa perangkat, membersihkan cache sementara, meminta sistem menghentikan proses latar, lalu menghitung ulang skor kesehatan. Hasil menampilkan perubahan ruang kosong, RAM, dan skor secara terukur.
+- Tombol **Optimalkan memori** kini menjalankan proses nyata dengan progres dan pengukuran ulang RAM, bukan sekadar menampilkan dialog.
+- **Tes Jaringan** menampilkan proses secara real-time: tahap ping, unduh, dan unggah, persentase progres, jumlah data, serta kecepatan berjalan sebelum hasil akhir muncul.
+- **Pengelola Aplikasi** menampilkan ikon asli setiap aplikasi terpasang, dengan fallback inisial bila ikon gagal dimuat.
+- **Pembersih WhatsApp** menampilkan cover/pratinjau foto, video, dan stiker di daftar kategori dan layar pemilihan, lengkap dengan nama file, ukuran, dan tanggal agar lebih mudah memilih file yang akan dihapus.
+- **Pengaturan Otomatis** baru dapat dibuka dari ikon gerigi di Beranda atau menu Perkakas: berisi sakelar Pembersih otomatis dan Optimasi RAM otomatis yang dijadwalkan lewat WorkManager sekitar tiap 15 menit saat perangkat aktif dan baterai tidak lemah, tombol pemeliharaan manual dengan progres, serta riwayat hasil terakhir.
+- Catatan jujur: pembersih otomatis hanya menghapus cache sementara milik System Cleaner (media dan chat tidak pernah dihapus otomatis). Permintaan penghentian proses latar dapat ditolak atau ditunda oleh Android; hasil yang ditampilkan adalah pengukuran ulang nyata. Jadwal otomatis dapat ditunda oleh optimasi baterai perangkat.
