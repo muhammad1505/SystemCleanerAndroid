@@ -161,3 +161,13 @@ Rilis beta keempat yang memperbarui tes jaringan dan aksi pengelola aplikasi.
 - **Pengelola Aplikasi**: mengetuk baris aplikasi kini langsung membuka aplikasinya (bukan halaman info sistem). Jika aplikasi tidak memiliki layar pembuka, barulah halaman info sistem dibuka.
 - Aplikasi pengguna memiliki tombol hapus yang langsung membuka dialog konfirmasi uninstal sistem Android, lalu daftar aplikasi dimuat ulang setelah selesai. Aplikasi sistem tidak menampilkan tombol uninstal.
 - Catatan jujur: tes jaringan memakai direktori dan endpoint publik server Speedtest (Ookla), bukan SDK resmi berlisensi Ookla. Uninstal tetap memerlukan konfirmasi sistem Android; aplikasi sistem tidak dapat diuninstal.
+
+## Rilis 1.0.0-beta.5
+
+Rilis beta kelima yang menambah pembersih folder kosong, ukuran cache aplikasi, dan uninstal massal.
+
+- **Pembersih Folder Kosong** baru: pilih folder lewat pemilih dokumen Android (SAF), lalu System Cleaner memindai subfolder yang benar-benar kosong, menampilkan jumlah dan contohnya, dan menghapusnya setelah kamu setujui. Folder akar yang dipilih tidak pernah dihapus, dan folder yang diizinkan ikut dibersihkan saat optimasi serta pemeliharaan otomatis.
+- **Penyimpanan** kini punya bagian **Cache Aplikasi** opsional: dengan izin **Akses Penggunaan**, aplikasi menampilkan ukuran cache aplikasi lain (Android 8 ke atas) dan pintasan ke Setelan aplikasi untuk membersihkannya.
+- **Pengelola Aplikasi**: tombol **Pilih** memungkinkan kamu menandai beberapa aplikasi pengguna lalu menghapusnya berurutan. Setiap uninstal tetap memakai dialog konfirmasi sistem Android, hasilnya diperiksa ulang, dan aplikasi sistem tidak bisa diuninstal.
+- Tombol **Optimalkan Sekarang** dan pemeliharaan otomatis kini juga menghapus folder kosong di folder yang sudah kamu izinkan.
+- Catatan jujur: Android tidak mengizinkan aplikasi biasa menghapus cache aplikasi lain secara langsung. System Cleaner hanya menghapus cache miliknya sendiri; untuk aplikasi lain, ukuran cache hanya ditampilkan setelah izin Akses Penggunaan diberikan dan pembersihannya lewat Setelan aplikasi. Tanpa izin tersebut, ukuran cache aplikasi lain tidak ditampilkan.
