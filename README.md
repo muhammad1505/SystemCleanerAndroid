@@ -113,10 +113,15 @@ Build dan pengujian divalidasi melalui GitHub Actions
   langsung dan tidak mengirim isi layar ke mana pun. Layanan hanya berjalan
   setelah pengguna mengaktifkannya di Setelan aksesibilitas dan menekan tombol
   hapus cache; di Android 13+ APK sideload perlu mengizinkan "Setelan terbatas"
-  dulu. Label dan tampilan Setelan berbeda antar merek, jadi pembersihan
-  otomatis bisa gagal di sebagian perangkat; kegagalan dilaporkan apa adanya.
-  Tanpa izin tersebut, ukuran cache aplikasi lain tidak ditampilkan dan
-  pembersihan tetap manual lewat Setelan aplikasi.
+  dulu. Fitur ini bersifat eksperimental: label dan tampilan Setelan berbeda
+  antar merek, jadi pembersihan otomatis bisa gagal di sebagian perangkat.
+  Bila gagal, aplikasi menampilkan alasan kegagalan di layar Penyimpanan.
+  Layanan juga harus tersambung (terdaftar di Setelan aksesibilitas belum tentu
+  tersambung); bila belum, matikan lalu nyalakan lagi layanannya. Google Play
+  Protect dapat memblokir pemasangan APK sideload yang memakai layanan
+  aksesibilitas; ini peringatan keamanan sistem dan aplikasi tidak mencoba
+  melewatinya. Tanpa izin tersebut, ukuran cache aplikasi lain tidak ditampilkan
+  dan pembersihan tetap manual lewat Setelan aplikasi.
 - Pembersih folder kosong hanya bekerja di dalam folder yang dipilih pengguna
   lewat SAF (tidak pernah menghapus folder akar yang dipilih) dan hanya
   menghapus subfolder yang kosong atau berisi subfolder kosong saja.
