@@ -8,3 +8,8 @@
 -keep class com.example.systemcleaner.data.AutoMaintenanceWorker {
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
+
+# Layanan aksesibilitas dibuat oleh sistem lewat reflection.
+-keep class com.example.systemcleaner.data.CacheAutoClearService {
+    public <init>();
+}

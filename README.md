@@ -8,13 +8,16 @@ Dibangun dengan Kotlin, Jetpack Compose, Material 3, dan Plus Jakarta Sans.
 - **Kesehatan Perangkat** — skor kondisi dihitung dari penyimpanan, memori,
   baterai, dan koneksi; tombol **Optimalkan Sekarang** menjalankan pemeliharaan
   nyata (bersihkan cache sementara System Cleaner, hapus folder kosong di folder
-  yang sudah diizinkan, minta sistem menghentikan proses latar, ukur ulang)
+  yang sudah diizinkan, hapus cache aplikasi lain lewat Setelan bila layanan
+  aksesibilitas aktif, minta sistem menghentikan proses latar, ukur ulang)
   dengan progres dan hasil terukur.
 - **Penyimpanan** — ruang tersedia/terpakai real-time, kategori media dari
   MediaStore setelah izin diberikan, akses ke pengaturan penyimpanan sistem,
   serta bagian **Cache Aplikasi** opsional dengan Akses Penggunaan untuk membaca
-  ukuran cache aplikasi lain dan membuka Setelan aplikasi (pembersihan cache
-  aplikasi lain tetap lewat setelan sistem).
+  ukuran cache aplikasi lain. Ada layanan aksesibilitas opsional **Hapus cache
+  otomatis**: setelah diaktifkan, tombol **Hapus cache N aplikasi** membuka
+  halaman Setelan tiap aplikasi lalu menekan tombol "Hapus cache" di layar
+  Setelan. Ketuk baris aplikasi untuk membuka Setelan aplikasi secara manual.
 - **Pembersih Folder Kosong** — pilih folder lewat pemilih dokumen Android
   (SAF); System Cleaner memindai subfolder yang benar-benar kosong, menampilkan
   jumlah dan contohnya, lalu menghapusnya setelah konfirmasi. Folder yang
@@ -102,11 +105,18 @@ Build dan pengujian divalidasi melalui GitHub Actions
   subfolder kosong di folder yang diizinkan lewat pemilih dokumen Android;
   media dan chat pengguna tidak pernah dihapus tanpa aksi dan konfirmasi.
 - Android membatasi aplikasi biasa agar tidak menghapus cache aplikasi lain
-  secara langsung. System Cleaner hanya menghapus cache miliknya sendiri; untuk
-  aplikasi lain, izin opsional **Akses Penggunaan** dipakai guna membaca ukuran
-  cache (API 26+) dan menampilkan pintasan ke Setelan aplikasi agar pengguna
-  membersihkannya sendiri. Tanpa izin tersebut, ukuran cache aplikasi lain tidak
-  ditampilkan.
+  secara langsung. Untuk membaca ukuran cache aplikasi lain (API 26+), System
+  Cleaner memakai izin opsional **Akses Penggunaan**. Untuk menghapusnya, ada
+  layanan aksesibilitas opsional **Hapus cache otomatis**: layanan ini membuka
+  halaman Setelan tiap aplikasi lalu menekan tombol "Hapus cache" di layar
+  Setelan. System Cleaner tidak menghapus folder data aplikasi lain secara
+  langsung dan tidak mengirim isi layar ke mana pun. Layanan hanya berjalan
+  setelah pengguna mengaktifkannya di Setelan aksesibilitas dan menekan tombol
+  hapus cache; di Android 13+ APK sideload perlu mengizinkan "Setelan terbatas"
+  dulu. Label dan tampilan Setelan berbeda antar merek, jadi pembersihan
+  otomatis bisa gagal di sebagian perangkat; kegagalan dilaporkan apa adanya.
+  Tanpa izin tersebut, ukuran cache aplikasi lain tidak ditampilkan dan
+  pembersihan tetap manual lewat Setelan aplikasi.
 - Pembersih folder kosong hanya bekerja di dalam folder yang dipilih pengguna
   lewat SAF (tidak pernah menghapus folder akar yang dipilih) dan hanya
   menghapus subfolder yang kosong atau berisi subfolder kosong saja.

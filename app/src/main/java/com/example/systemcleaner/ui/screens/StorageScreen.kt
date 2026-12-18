@@ -24,9 +24,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.EmojiEmotions
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -55,6 +57,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.systemcleaner.data.AppCacheInfo
+import com.example.systemcleaner.data.CacheAutoClear
+import com.example.systemcleaner.data.CacheClearTarget
 import com.example.systemcleaner.data.MediaCategory
 import com.example.systemcleaner.data.WhatsAppScan
 import com.example.systemcleaner.data.formatBytes
@@ -85,6 +89,7 @@ import com.example.systemcleaner.ui.theme.TextPrimary
 import com.example.systemcleaner.ui.theme.TextSecondary
 import com.example.systemcleaner.ui.theme.TextTertiary
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -101,6 +106,8 @@ fun StorageScreen(
     var usageAccess by remember { mutableStateOf(false) }
     var cacheApps by remember { mutableStateOf<List<AppCacheInfo>>(emptyList()) }
     var cacheLoading by remember { mutableStateOf(false) }
+    var autoClearEnabled by remember { mutableStateOf(false) }
+    var autoStatus by remember { mutableStateOf(CacheAutoClear.status) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -120,6 +127,11 @@ fun StorageScreen(
         hasPermission = hasMediaPermission(context)
         tick++
     }
+    val accessibilityLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        tick++
+    }
 
     LaunchedEffect(hasPermission) {
         if (hasPermission) {
@@ -131,9 +143,23 @@ fun StorageScreen(
         }
     }
 
+    LaunchedEffect(Unit) {
+        while (true) {
+            val latest = CacheAutoClear.status
+            if (latest != autoStatus) {
+                autoStatus = latest
+                if (!latest.running && latest.total > 0 && latest.processed >= latest.total) {
+                    tick++
+                }
+            }
+            delay(250)
+        }
+    }
+
     LaunchedEffect(tick) {
         val granted = withContext(Dispatchers.IO) { hasUsageAccess(context) }
         usageAccess = granted
+        autoClearEnabled = withContext(Dispatchers.IO) { CacheAutoClear.isServiceEnabled(context) }
         if (granted) {
             cacheLoading = true
             cacheApps = withContext(Dispatchers.IO) {
@@ -281,7 +307,7 @@ fun StorageScreen(
                                     Text("Ukur cache aplikasi lain", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                                     Spacer(Modifier.height(2.dp))
                                     Text(
-                                        "Android membatasi aplikasi biasa agar tidak menghapus cache aplikasi lain secara langsung. Izinkan Akses Penggunaan untuk melihat ukuran cache tiap aplikasi, lalu bersihkan lewat setelan sistem.",
+                                        "Android membatasi aplikasi biasa agar tidak menghapus cache aplikasi lain secara langsung. Izinkan Akses Penggunaan untuk melihat ukuran cache tiap aplikasi. Penghapusan langsung memakai layanan aksesibilitas (opsional).",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = TextSecondary,
                                     )
@@ -370,9 +396,58 @@ fun StorageScreen(
                                         }
                                     }
                                 }
-                                Spacer(Modifier.height(8.dp))
+                                Spacer(Modifier.height(10.dp))
+                                val autoTargets = cacheApps
+                                    .filter { it.packageName != context.packageName && it.cacheBytes > 0 }
+                                    .take(CacheAutoClear.MAX_TARGETS)
+                                    .map { CacheClearTarget(it.packageName, it.label) }
+                                if (!autoStatus.running && autoStatus.total > 0 && autoStatus.processed > 0) {
+                                    Text(
+                                        "Pembersihan cache terakhir: ${autoStatus.cleared} berhasil, ${autoStatus.failed} gagal.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = TextSecondary,
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                }
+                                if (autoStatus.running) {
+                                    LinearBar(
+                                        progress = if (autoStatus.total > 0) autoStatus.processed.toFloat() / autoStatus.total else 0f,
+                                        color = Accent,
+                                    )
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        "Membersihkan cache ${autoStatus.processed + 1}/${autoStatus.total}: ${autoStatus.currentLabel ?: "…"}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = TextSecondary,
+                                    )
+                                } else if (autoTargets.isNotEmpty()) {
+                                    PrimaryButton(
+                                        text = if (autoClearEnabled) {
+                                            "Hapus cache ${autoTargets.size} aplikasi"
+                                        } else {
+                                            "Aktifkan hapus cache otomatis"
+                                        },
+                                        icon = if (autoClearEnabled) Icons.Rounded.DeleteSweep else Icons.Rounded.AccessibilityNew,
+                                        onClick = {
+                                            if (!autoClearEnabled) {
+                                                val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                                val launched = runCatching { accessibilityLauncher.launch(intent) }.isSuccess
+                                                if (!launched) {
+                                                    runCatching { accessibilityLauncher.launch(Intent(Settings.ACTION_SETTINGS)) }
+                                                }
+                                            } else if (CacheAutoClear.start(context, autoTargets)) {
+                                                autoStatus = CacheAutoClear.status
+                                            }
+                                        },
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                }
                                 Text(
-                                    "Ketuk aplikasi untuk membuka Setelan aplikasi, lalu pilih Penyimpanan & cache > Hapus cache. System Cleaner hanya dapat menghapus cache miliknya sendiri secara langsung.",
+                                    if (autoClearEnabled) {
+                                        "Tombol di atas membuka Setelan tiap aplikasi lalu menekan Hapus cache lewat layanan aksesibilitas. System Cleaner tidak menghapus cache aplikasi lain secara langsung. Biarkan layar menyala sampai selesai."
+                                    } else {
+                                        "Ketuk aplikasi untuk membuka Setelan aplikasi. Agar bisa menghapus langsung, aktifkan layanan aksesibilitas \"Hapus cache otomatis\" (System Cleaner). Di Android 13+, APK sideload perlu mengizinkan Setelan terbatas dulu."
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextTertiary,
                                 )

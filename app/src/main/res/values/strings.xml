@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">System Cleaner</string>
+    <string name="cache_service_label">Hapus cache otomatis</string>
+    <string name="cache_service_description">Dipakai hanya saat kamu menekan tombol hapus cache aplikasi lain. Layanan ini membuka halaman Setelan tiap aplikasi dan menekan tombol Hapus cache. Layar tidak dibaca atau dikirim ke mana pun.</string>
 </resources>

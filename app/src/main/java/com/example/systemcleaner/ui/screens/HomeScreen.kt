@@ -43,6 +43,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.systemcleaner.data.BatteryInfo
+import com.example.systemcleaner.data.CacheAutoClear
+import com.example.systemcleaner.data.CacheClearTarget
 import com.example.systemcleaner.data.HealthSnapshot
 import com.example.systemcleaner.data.MemoryInfo
 import com.example.systemcleaner.data.NetworkInfo
@@ -50,12 +52,14 @@ import com.example.systemcleaner.data.StorageInfo
 import com.example.systemcleaner.data.computeHealth
 import com.example.systemcleaner.data.formatBytes
 import com.example.systemcleaner.data.formatSignedBytes
+import com.example.systemcleaner.data.hasUsageAccess
+import com.example.systemcleaner.data.loadAppCacheInfo
+import com.example.systemcleaner.data.loadApps
 import com.example.systemcleaner.data.loadBattery
 import com.example.systemcleaner.data.loadMemory
 import com.example.systemcleaner.data.loadNetwork
 import com.example.systemcleaner.data.loadStorage
 import com.example.systemcleaner.data.runLocalStorageCleanup
-import com.example.systemcleaner.data.totalOtherAppCacheBytes
 import com.example.systemcleaner.data.trimBackgroundProcesses
 import com.example.systemcleaner.ui.components.CardSurface
 import com.example.systemcleaner.ui.components.IconBadge
@@ -81,6 +85,7 @@ import com.example.systemcleaner.ui.theme.TextTertiary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
 fun HomeScreen(
@@ -315,6 +320,7 @@ private fun OptimizeFlowDialog(context: Context, onDismiss: () -> Unit) {
             listOf(
                 TaskStep("Memeriksa kondisi perangkat"),
                 TaskStep("Membersihkan cache & folder kosong"),
+                TaskStep("Membersihkan cache aplikasi lain"),
                 TaskStep("Mengoptimalkan proses latar"),
                 TaskStep("Menghitung ulang kesehatan"),
             )
@@ -339,11 +345,10 @@ private fun OptimizeFlowDialog(context: Context, onDismiss: () -> Unit) {
             TaskStatus.DONE,
             "Penyimpanan ${formatBytes(before.storage.freeBytes)} kosong • RAM ${formatBytes(before.memory.availBytes)} tersedia",
         )
-        progress = 0.28f
+        progress = 0.24f
 
         setStep(1, TaskStatus.RUNNING)
         val cleanup = withContext(Dispatchers.IO) { runLocalStorageCleanup(context) }
-        val otherAppCache = withContext(Dispatchers.IO) { totalOtherAppCacheBytes(context) }
         delay(200)
         val folderDetail = when {
             cleanup.emptyFoldersRemoved > 0 && cleanup.emptyFoldersFailed > 0 ->
@@ -360,15 +365,68 @@ private fun OptimizeFlowDialog(context: Context, onDismiss: () -> Unit) {
             TaskStatus.DONE,
             "${formatBytes(cleanup.cacheBytes)} cache dibersihkan • $folderDetail",
         )
-        progress = 0.52f
+        progress = 0.42f
 
         setStep(2, TaskStatus.RUNNING)
-        val trim = withContext(Dispatchers.IO) { trimBackgroundProcesses(context) }
-        delay(180)
-        setStep(2, TaskStatus.DONE, "Permintaan dikirim untuk ${trim.attempted} aplikasi latar")
-        progress = 0.78f
+        progress = 0.46f
+        val usageGranted = withContext(Dispatchers.IO) { hasUsageAccess(context) }
+        val cacheInfos = if (usageGranted) {
+            withContext(Dispatchers.IO) {
+                loadAppCacheInfo(context, loadApps(context, loadIcons = false))
+                    .filter { it.packageName != context.packageName }
+            }
+        } else {
+            emptyList()
+        }
+        val otherAppCache = if (usageGranted) cacheInfos.sumOf { it.cacheBytes } else null
+        val autoClearEnabled = CacheAutoClear.isServiceEnabled(context)
+        val autoTargets = if (autoClearEnabled) {
+            cacheInfos
+                .filter { it.cacheBytes > 0 }
+                .take(CacheAutoClear.MAX_TARGETS)
+                .map { CacheClearTarget(it.packageName, it.label) }
+        } else {
+            emptyList()
+        }
+        var autoStarted = false
+        var autoCleared = 0
+        var autoFailed = 0
+        var autoTimedOut = false
+        if (autoTargets.isNotEmpty() && CacheAutoClear.start(context, autoTargets)) {
+            autoStarted = true
+            val timeoutMs = 15_000L * autoTargets.size + 10_000L
+            val finalStatus = withTimeoutOrNull(timeoutMs) {
+                while (CacheAutoClear.status.running) delay(300)
+                CacheAutoClear.status
+            }
+            if (finalStatus == null) {
+                autoTimedOut = true
+                CacheAutoClear.cancel()
+            } else {
+                autoCleared = finalStatus.cleared
+                autoFailed = finalStatus.failed
+            }
+        }
+        val autoDetail = when {
+            autoTimedOut -> "dibatalkan karena waktu habis"
+            autoStarted -> "$autoCleared aplikasi dibersihkan, $autoFailed gagal"
+            !usageGranted -> "butuh izin Akses Penggunaan"
+            !autoClearEnabled -> "layanan aksesibilitas belum aktif"
+            autoTargets.isEmpty() -> "tidak ada cache aplikasi lain"
+            else -> "pembersihan otomatis tidak dapat dimulai"
+        }
+        setStep(2, TaskStatus.DONE, autoDetail)
+        progress = 0.62f
 
         setStep(3, TaskStatus.RUNNING)
+        progress = 0.66f
+        val trim = withContext(Dispatchers.IO) { trimBackgroundProcesses(context) }
+        delay(180)
+        setStep(3, TaskStatus.DONE, "Permintaan dikirim untuk ${trim.attempted} aplikasi latar")
+        progress = 0.8f
+
+        setStep(4, TaskStatus.RUNNING)
+        progress = 0.86f
         val after = readDeviceSnapshot(context)
         delay(180)
         val scoreDelta = after.health.score - before.health.score
@@ -377,11 +435,12 @@ private fun OptimizeFlowDialog(context: Context, onDismiss: () -> Unit) {
             scoreDelta < 0 -> " ($scoreDelta)"
             else -> ""
         }
-        setStep(3, TaskStatus.DONE, "Skor ${before.health.score} → ${after.health.score}$scoreDeltaText")
+        setStep(4, TaskStatus.DONE, "Skor ${before.health.score} → ${after.health.score}$scoreDeltaText")
         progress = 1f
 
         val storageDelta = after.storage.freeBytes - before.storage.freeBytes
         val memoryDelta = after.memory.availBytes - before.memory.availBytes
+        val otherCacheLabel = otherAppCache?.let { formatBytes(it) }
         result = TaskResult(
             title = "Optimasi selesai",
             message = "Skor kesehatan ${after.health.score} • ${after.health.label}",
@@ -389,10 +448,16 @@ private fun OptimizeFlowDialog(context: Context, onDismiss: () -> Unit) {
                 "Cache sementara System Cleaner dibersihkan: ${formatBytes(cleanup.cacheBytes)}",
                 "Folder kosong dihapus: ${cleanup.emptyFoldersRemoved}" +
                     if (cleanup.emptyFoldersFailed > 0) " (${cleanup.emptyFoldersFailed} gagal dihapus)" else "",
-                if (otherAppCache != null) {
-                    "Cache aplikasi lain terdeteksi: ${formatBytes(otherAppCache)}. Android membatasi aplikasi biasa agar tidak menghapus cache aplikasi lain secara langsung; bersihkan dari Setelan aplikasi."
-                } else {
-                    "Cache aplikasi lain: perlu Android 8.0+ dan izin Akses Penggunaan untuk melihat ukurannya; Android membatasi penghapusan langsung."
+                when {
+                    autoTimedOut -> "Pembersihan cache aplikasi lain dibatalkan karena waktu habis."
+                    autoStarted && (autoCleared > 0 || autoFailed > 0) ->
+                        "Cache aplikasi lain dibersihkan lewat Setelan: $autoCleared berhasil, $autoFailed gagal."
+                    !usageGranted ->
+                        "Cache aplikasi lain: perlu Android 8.0+ dan izin Akses Penggunaan untuk melihat ukurannya."
+                    !autoClearEnabled && (otherAppCache ?: 0L) > 0L ->
+                        "Cache aplikasi lain terdeteksi: ${otherCacheLabel ?: "0 B"}. Aktifkan layanan aksesibilitas \"Hapus cache otomatis\" di Penyimpanan agar bisa dibersihkan langsung, atau bersihkan dari Setelan aplikasi."
+                    autoStarted -> "Cache aplikasi lain tidak perlu dibersihkan."
+                    else -> null
                 },
                 "Ruang kosong: ${formatBytes(before.storage.freeBytes)} → ${formatBytes(after.storage.freeBytes)} (${formatSignedBytes(storageDelta)})",
                 "RAM tersedia: ${formatBytes(before.memory.availBytes)} → ${formatBytes(after.memory.availBytes)} (${formatSignedBytes(memoryDelta)})",
